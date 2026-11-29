@@ -513,7 +513,7 @@ class TestChat:
         self, sync_provider: BedrockProvider, converse_response: dict[str, Any], respx_mock: respx.MockRouter
     ) -> None:
         route = _ok_converse(converse_response, respx_mock, model="custom-deployment")
-        with pytest.raises(InvalidRequestError, match="unrecognized Claude model"):
+        with pytest.raises(InvalidRequestError, match="unrecognized model"):
             sync_provider.chat("custom-deployment", [UserMessage(content="Hi")], reasoning_effort="low")
         assert not route.called
 
@@ -609,6 +609,48 @@ class TestChat:
         additional = json.loads(route.calls.last.request.content)["additionalModelRequestFields"]
         assert additional["thinking"] == {"type": "adaptive", "display": "summarized"}
         assert additional["output_config"] == {"effort": "high"}
+
+    @pytest.mark.parametrize(
+        "model",
+        ["global.openai.gpt-5.6-luna", "us.openai.gpt-6-luna", "openai.gpt-6-astra"],
+    )
+    def test_reasoning_effort_openai_gpt_model(
+        self,
+        model: str,
+        sync_provider: BedrockProvider,
+        converse_response: dict[str, Any],
+        respx_mock: respx.MockRouter,
+    ) -> None:
+        route = _ok_converse(converse_response, respx_mock, model=model)
+        sync_provider.chat(model, [UserMessage(content="Hi")], reasoning_effort="medium")
+        body = json.loads(route.calls.last.request.content)
+        assert body["additionalModelRequestFields"] == {"reasoning": {"effort": "medium"}}
+        assert "inferenceConfig" not in body
+
+    def test_reasoning_effort_openai_gpt_oss_model(
+        self, sync_provider: BedrockProvider, converse_response: dict[str, Any], respx_mock: respx.MockRouter
+    ) -> None:
+        model = "openai.gpt-oss-120b-1:0"
+        route = _ok_converse(converse_response, respx_mock, model=model)
+        sync_provider.chat(model, [UserMessage(content="Hi")], reasoning_effort="low")
+        body = json.loads(route.calls.last.request.content)
+        assert body["additionalModelRequestFields"] == {"reasoning_effort": "low"}
+
+    def test_provider_params_reasoning_overrides_openai_reasoning_effort(
+        self, sync_provider: BedrockProvider, converse_response: dict[str, Any], respx_mock: respx.MockRouter
+    ) -> None:
+        model = "global.openai.gpt-5.6-luna"
+        route = _ok_converse(converse_response, respx_mock, model=model)
+        sync_provider.chat(
+            model,
+            [UserMessage(content="Hi")],
+            reasoning_effort="high",
+            provider_params=BedrockParams(
+                additional_model_request_fields={"reasoning": {"effort": "none"}, "some_field": "value"}
+            ),
+        )
+        body = json.loads(route.calls.last.request.content)
+        assert body["additionalModelRequestFields"] == {"reasoning": {"effort": "none"}, "some_field": "value"}
 
     def test_status_error_mapped(self, sync_provider: BedrockProvider, respx_mock: respx.MockRouter) -> None:
         respx_mock.post(_url(MODEL, "converse")).mock(return_value=httpx.Response(400, json={"message": "bad"}))

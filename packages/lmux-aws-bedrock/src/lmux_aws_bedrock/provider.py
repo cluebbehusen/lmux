@@ -57,6 +57,7 @@ from lmux_aws_bedrock._mappers import (
     map_tool_choice,
     map_tools,
     model_thinking_mode,
+    openai_reasoning_fields,
 )
 from lmux_aws_bedrock._wire import (
     WireConverseResponse,
@@ -97,8 +98,8 @@ def _thinking_for_effort(
     thinking_mode = model_thinking_mode(model)
     if thinking_mode is None:
         msg = (
-            f"Cannot map reasoning_effort for unrecognized Claude model {model!r}; "
-            "set provider_params.additional_model_request_fields['thinking'] explicitly"
+            f"Cannot map reasoning_effort for unrecognized model {model!r}; "
+            "set the reasoning fields in provider_params.additional_model_request_fields explicitly"
         )
         raise InvalidRequestError(msg, provider=PROVIDER_NAME)
     if thinking_mode == "adaptive":
@@ -560,10 +561,14 @@ class BedrockProvider(
 
         # Apply reasoning_effort AFTER provider_params so we merge into any existing
         # additionalModelRequestFields rather than being clobbered by them.
-        # If provider_params also sets a "thinking" key, it wins (already in the dict).
+        # If provider_params also sets the same reasoning key, it wins (already in the dict).
         if reasoning_effort is not None:
-            existing = {**kwargs.get("additionalModelRequestFields", {})}
-            if "thinking" not in existing:
+            existing: dict[str, Any] = {**kwargs.get("additionalModelRequestFields", {})}
+            openai_fields = openai_reasoning_fields(model, reasoning_effort)
+            if openai_fields is not None:
+                for key, value in openai_fields.items():
+                    existing.setdefault(key, value)
+            elif "thinking" not in existing:
                 effective_max_tokens = max_tokens if max_tokens is not None else _DEFAULT_MAX_TOKENS
                 thinking, output_config = _thinking_for_effort(model, reasoning_effort, effective_max_tokens)
                 existing["thinking"] = thinking

@@ -117,6 +117,8 @@ response = provider.chat(
 | `additional_model_response_field_paths` | `list[str]`       | Extra response fields to return                                        |
 | `pricing_as_of`                         | `datetime.date`   | Override the date used for dated pricing; defaults to the current date |
 
+For OpenAI models, `reasoning_effort` maps to the field each family reads: `reasoning: {effort}` for GPT-5.6 and newer, and a top-level `reasoning_effort` for gpt-oss. A matching key in `additional_model_request_fields` takes precedence.
+
 For Claude 4.5 and older, `reasoning_effort` maps to a manual thinking budget capped below `maxTokens`. When `max_tokens` is omitted, lmux sends `maxTokens: 4096`, so medium and high effort both use a 4095-token thinking budget. Pass a larger `max_tokens` to use their full mapped budgets.
 
 An integer manual-thinking budget in `additional_model_request_fields` raises the default `maxTokens` when needed. An explicit `max_tokens` is preserved instead, along with the provider-specific fields. Ensure those explicit values are compatible with the deployed model; manual thinking normally requires `budget_tokens < maxTokens`, except when interleaved thinking applies.

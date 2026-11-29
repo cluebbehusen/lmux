@@ -279,6 +279,23 @@ def model_thinking_mode(model: str) -> Literal["adaptive", "enabled"] | None:
     return "adaptive" if (major, minor) >= _ADAPTIVE_MIN else "enabled"
 
 
+_OPENAI_GPT_OSS_RE = re.compile(r"openai\.gpt-oss(?=$|[-:@.])", re.IGNORECASE)
+_OPENAI_GPT_RE = re.compile(r"openai\.gpt-\d", re.IGNORECASE)
+
+
+def openai_reasoning_fields(model: str, reasoning_effort: str) -> dict[str, object] | None:
+    """Return the ``additionalModelRequestFields`` that set an OpenAI model's reasoning effort.
+
+    gpt-oss reads a top-level ``reasoning_effort``. GPT-5.6 and newer read ``reasoning.effort`` and
+    reject ``reasoning_effort``. Models that are not OpenAI GPT models return None.
+    """
+    if _OPENAI_GPT_OSS_RE.search(model) is not None:
+        return {"reasoning_effort": reasoning_effort}
+    if _OPENAI_GPT_RE.search(model) is not None:
+        return {"reasoning": {"effort": reasoning_effort}}
+    return None
+
+
 def map_response_format(rf: ResponseFormat) -> dict[str, object] | None:
     """Convert lmux ResponseFormat to Bedrock ``outputConfig`` fields."""
     if isinstance(rf, TextResponseFormat):
