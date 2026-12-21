@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     import httpx
 
 from lmux._http import aiter_sse, iter_sse
-from lmux.cost import ModelPricing, calculate_cost
+from lmux.cost import ModelPricing
 from lmux.exceptions import LmuxError
 from lmux.protocols import AuthProvider, CompletionProvider, EmbeddingProvider, PricingProvider, ResponsesProvider
 from lmux.types import (
@@ -57,6 +57,7 @@ from lmux_openai.cost import (
     REGIONAL_UPLIFT,
     apply_cost_multiplier,
     calculate_openai_cost,
+    calculate_usage_cost,
     regional_uplift_applies,
 )
 from lmux_openai.params import OpenAIParams
@@ -116,7 +117,7 @@ class OpenAIProvider(
     def _calculate_cost(self, model: str, usage: Usage) -> Cost | None:
         pricing = self._custom_pricing.get(model)
         if pricing is not None:
-            return calculate_cost(usage, pricing)
+            return calculate_usage_cost(usage, pricing)
         return calculate_openai_cost(model, usage)
 
     def _apply_cost_multipliers(self, cost: Cost | None, model: str) -> Cost | None:

@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     import httpx
 
 from lmux._http import aiter_sse, iter_sse
-from lmux.cost import ModelPricing, calculate_cost
+from lmux.cost import ModelPricing
 from lmux.exceptions import LmuxError
 from lmux.protocols import AuthProvider, CompletionProvider, EmbeddingProvider, PricingProvider, ResponsesProvider
 from lmux.types import (
@@ -55,6 +55,7 @@ from lmux_azure_foundry.cost import (
     REGIONAL_MULTIPLIER,
     apply_cost_multiplier,
     calculate_azure_foundry_cost,
+    calculate_usage_cost,
     data_zone_multiplier,
 )
 from lmux_azure_foundry.params import AzureFoundryParams
@@ -124,7 +125,7 @@ class AzureFoundryProvider(
     def _calculate_cost(self, model: str, usage: Usage) -> Cost | None:
         pricing = self._custom_pricing.get(model)
         if pricing is not None:
-            return calculate_cost(usage, pricing)
+            return calculate_usage_cost(usage, pricing)
         return calculate_azure_foundry_cost(model, usage)
 
     # MARK: Clients

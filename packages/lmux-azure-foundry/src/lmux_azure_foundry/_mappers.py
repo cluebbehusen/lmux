@@ -208,6 +208,7 @@ def _map_usage(usage: WireCompletionUsage | None) -> Usage | None:
         input_tokens=usage.prompt_tokens,
         output_tokens=usage.completion_tokens,
         cache_read_tokens=(prompt_details.cached_tokens if prompt_details else None) or None,
+        cache_creation_tokens=(prompt_details.cache_write_tokens if prompt_details else None) or None,
         reasoning_tokens=(completion_details.reasoning_tokens if completion_details else None) or None,
     )
 
@@ -290,6 +291,7 @@ def _map_responses_usage(usage: WireResponsesUsage | None) -> Usage | None:
         input_tokens=usage.input_tokens,
         output_tokens=usage.output_tokens,
         cache_read_tokens=(input_details.cached_tokens if input_details else None) or None,
+        cache_creation_tokens=(input_details.cache_write_tokens if input_details else None) or None,
         reasoning_tokens=(output_details.reasoning_tokens if output_details else None) or None,
     )
 

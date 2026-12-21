@@ -7,8 +7,20 @@ from lmux_azure_foundry.cost import apply_cost_multiplier, calculate_azure_found
 
 
 class TestDataZoneMultiplier:
-    @pytest.mark.parametrize("model", ["gpt-6-astra", "gpt-6-sol", "gpt-6-luna", "GPT-6-Astra-20260908"])
-    def test_gpt6_us_and_eu_premiums(self, model: str) -> None:
+    @pytest.mark.parametrize(
+        "model",
+        [
+            "gpt-6-astra",
+            "gpt-6-sol",
+            "gpt-6-luna",
+            "GPT-6-Astra-20260908",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol",
+            "gpt-6.3-astra",
+            "Kimi-K3.1-Pro",
+        ],
+    )
+    def test_us_and_eu_premiums(self, model: str) -> None:
         assert data_zone_multiplier(model, "us") == 1.1
         assert data_zone_multiplier(model, "eu") == 1.2
 
@@ -161,6 +173,7 @@ class TestCalculateAzureFoundryCost:
             ("Kimi-K2.5", 0.60, 3.00, 0.10),
             ("Kimi-K2.6", 0.95, 4.00, 0.16),
             ("Kimi-K2.7-Code", 0.95, 4.00, 0.19),
+            ("Kimi-K3.1-Pro", 2.30, 11.50, 0.23),
         ],
     )
     def test_kimi_family(self, model: str, input_rate: float, output_rate: float, cache_rate: float) -> None:
@@ -278,6 +291,65 @@ class TestCalculateAzureFoundryCost:
         assert cache_hi is not None
         assert cache_hi.cache_read_cost == pytest.approx(200_000 * cr_hi / 1_000_000)
         assert cache_hi.cache_creation_cost == pytest.approx(100_000 * cw_hi / 1_000_000)
+
+    @pytest.mark.parametrize(
+        ("model", "base_rates", "hi_rates"),
+        [
+            ("gpt-6.3-astra", (8.00, 40.00, 0.40, 10.00, 20.00), (16.00, 60.00, 0.80, 20.00, 40.00)),
+            ("gpt-6.2-astra", (8.00, 40.00, 0.40, 10.00, 20.00), (16.00, 60.00, 0.80, 20.00, 40.00)),
+            ("gpt-6.2-sol", (2.00, 10.00, 0.10, 2.50, 5.00), (4.00, 15.00, 0.20, 5.00, 10.00)),
+            ("gpt-6.1-sol", (2.00, 10.00, 0.10, 2.50, 5.00), (4.00, 15.00, 0.20, 5.00, 10.00)),
+            ("gpt-6.1-terra", (1.00, 5.00, 0.05, 1.25, 2.50), (2.00, 7.50, 0.10, 2.50, 5.00)),
+            ("gpt-6-astra", (10.00, 50.00, 1.00, 12.50, 25.00), (20.00, 75.00, 2.00, 25.00, 50.00)),
+            ("gpt-6-sol", (2.00, 10.00, 0.20, 2.50, 5.00), (4.00, 15.00, 0.40, 5.00, 10.00)),
+            ("gpt-6-luna", (0.10, 0.50, 0.01, 0.125, 0.25), (0.20, 0.75, 0.02, 0.25, 0.50)),
+            ("gpt-5.6", (4.00, 20.00, 0.40, 5.00, 10.00), (8.00, 30.00, 0.80, 10.00, 20.00)),
+            ("gpt-5.6-sol", (4.00, 20.00, 0.40, 5.00, 10.00), (8.00, 30.00, 0.80, 10.00, 20.00)),
+            ("gpt-5.6-terra", (2.00, 12.00, 0.20, 2.50, 5.00), (4.00, 18.00, 0.40, 5.00, 10.00)),
+            ("gpt-5.6-luna", (0.20, 1.20, 0.02, 0.25, 0.50), (0.40, 1.80, 0.04, 0.50, 1.00)),
+        ],
+    )
+    def test_12h_cache_writes_bill_at_twice_the_30m_rate(
+        self,
+        model: str,
+        base_rates: tuple[float, float, float, float, float],
+        hi_rates: tuple[float, float, float, float, float],
+    ) -> None:
+        for input_tokens, rates in ((100_000, base_rates), (300_000, hi_rates)):
+            input_rate, output_rate, cache_read_rate, write_30m_rate, write_12h_rate = rates
+            usage = Usage(
+                input_tokens=input_tokens,
+                output_tokens=1000,
+                cache_read_tokens=10_000,
+                cache_creation_tokens=30_000,
+                cache_creation_tokens_by_ttl={"30m": 10_000, "12h": 20_000},
+            )
+            cost = calculate_azure_foundry_cost(model, usage)
+            assert cost is not None
+            assert cost.input_cost == pytest.approx((input_tokens - 40_000) * input_rate / 1_000_000)
+            assert cost.output_cost == pytest.approx(1000 * output_rate / 1_000_000)
+            assert cost.cache_read_cost == pytest.approx(10_000 * cache_read_rate / 1_000_000)
+            assert cost.cache_creation_cost == pytest.approx(
+                (10_000 * write_30m_rate + 20_000 * write_12h_rate) / 1_000_000
+            )
+
+    @pytest.mark.parametrize("by_ttl", [None, {"30m": 40_000}])
+    def test_cache_writes_bill_at_the_input_rate_without_a_write_rate(self, by_ttl: dict[str, int] | None) -> None:
+        """Azure publishes no write meter for gpt-chat-latest; the written tokens must not become free."""
+        usage = Usage(
+            input_tokens=100_000,
+            output_tokens=1000,
+            cache_read_tokens=10_000,
+            cache_creation_tokens=40_000,
+            cache_creation_tokens_by_ttl=by_ttl,
+        )
+        cost = calculate_azure_foundry_cost("gpt-chat-latest", usage)
+        assert cost is not None
+        assert cost.model_dump() == pytest.approx(
+            Cost(
+                input_cost=0.25, output_cost=0.03, cache_read_cost=0.005, cache_creation_cost=0.2, total_cost=0.485
+            ).model_dump()
+        )
 
     def test_gpt_5_6_bare_alias_matches_sol(self) -> None:
         """The bare gpt-5.6 alias resolves to Sol rates, not the gpt-5 prefix (1.25/10)."""

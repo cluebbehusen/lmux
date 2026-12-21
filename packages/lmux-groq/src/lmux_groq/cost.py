@@ -18,8 +18,9 @@ from lmux.cost import (
 from lmux.types import Cost, Usage
 
 _PRICING: dict[str, ModelPricing] = {
-    # OpenAI GPT OSS family (prompt caching: discounted cached input tokens). The 2026-12-01
-    # gpt-oss-20b/120b rates come from Groq's pricing-change notice ahead of the models page.
+    # OpenAI GPT OSS family (prompt caching: discounted cached input tokens). Groq announced the
+    # 2026-12-01 change for gpt-oss-20b/120b. The safeguard date is inferred: its listed rates moved
+    # between 2026-11-28 and 2026-12-03, to the same values as gpt-oss-20b.
     "openai/gpt-oss-20b": ModelPricing(
         tiers=[
             PricingTier(
@@ -48,6 +49,18 @@ _PRICING: dict[str, ModelPricing] = {
                 output_cost_per_token=per_million_tokens(0.30),
                 cache_read_cost_per_token=per_million_tokens(0.0375),
             )
+        ],
+        schedules=[
+            PricingSchedule(
+                valid_from=date(2026, 12, 1),
+                tiers=[
+                    PricingTier(
+                        input_cost_per_token=per_million_tokens(0.17),
+                        output_cost_per_token=per_million_tokens(0.36),
+                        cache_read_cost_per_token=per_million_tokens(0.09),
+                    )
+                ],
+            ),
         ],
     ),
     "openai/gpt-oss-120b": ModelPricing(

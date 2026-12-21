@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from datetime import date
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -10,10 +11,11 @@ import pytest
 import respx
 from pytest_mock import MockerFixture
 
-from lmux.cost import ModelPricing, PricingTier
+from lmux.cost import ModelPricing, PricingSchedule, PricingTier
 from lmux.exceptions import AuthenticationError, InvalidRequestError, NotFoundError, ProviderError
 from lmux.types import (
     CachePointContent,
+    Cost,
     FunctionDefinition,
     JsonObjectResponseFormat,
     JsonSchemaResponseFormat,
@@ -817,6 +819,10 @@ class TestHeaders:
 # MARK: Register Pricing
 
 
+_CUSTOM_TIER = PricingTier(input_cost_per_token=10e-6, output_cost_per_token=20e-6, cache_read_cost_per_token=1e-6)
+_CUSTOM_WRITE_TIER = _CUSTOM_TIER.model_copy(update={"cache_creation_cost_per_token": 12e-6})
+
+
 class TestRegisterPricing:
     def test_custom_for_unknown_model(self, sync_provider: OpenAIProvider, respx_mock: respx.MockRouter) -> None:
         completion = _completion("custom-v1")
@@ -828,6 +834,63 @@ class TestRegisterPricing:
         result = sync_provider.chat("custom-v1", [UserMessage(content="Hi")])
         assert result.cost is not None
         assert result.cost.input_cost == pytest.approx(1000 * 5e-6)
+
+    @pytest.mark.parametrize(
+        ("pricing", "write_cost"),
+        [
+            pytest.param(ModelPricing(tiers=[_CUSTOM_TIER]), 0.5, id="no-write-rate"),
+            pytest.param(ModelPricing(tiers=[_CUSTOM_WRITE_TIER]), 0.6, id="write-rate"),
+            pytest.param(
+                ModelPricing(tiers=[_CUSTOM_TIER, _CUSTOM_WRITE_TIER.model_copy(update={"min_input_tokens": 50_000})]),
+                0.6,
+                id="long-context-write-rate-only",
+            ),
+            pytest.param(
+                ModelPricing(
+                    tiers=[_CUSTOM_TIER],
+                    schedules=[PricingSchedule(valid_from=date(2026, 1, 1), tiers=[_CUSTOM_WRITE_TIER])],
+                ),
+                0.6,
+                id="scheduled-write-rate-only",
+            ),
+            pytest.param(
+                ModelPricing(
+                    tiers=[_CUSTOM_TIER.model_copy(update={"cache_creation_cost_per_token_by_ttl": {"12h": 25e-6}})]
+                ),
+                0.5,
+                id="12h-write-rate-only",
+            ),
+        ],
+    )
+    def test_custom_pricing_with_reported_cache_writes(
+        self,
+        sync_provider: OpenAIProvider,
+        respx_mock: respx.MockRouter,
+        pricing: ModelPricing,
+        write_cost: float,
+    ) -> None:
+        completion = _completion("custom-v1")
+        completion["usage"] = {
+            "prompt_tokens": 100_000,
+            "completion_tokens": 10_000,
+            "prompt_tokens_details": {"cached_tokens": 20_000, "cache_write_tokens": 50_000},
+        }
+        respx_mock.post(_CHAT_URL).mock(return_value=httpx.Response(200, json=completion))
+        sync_provider.register_pricing(
+            "custom-v1",
+            pricing,
+        )
+        result = sync_provider.chat("custom-v1", [UserMessage(content="Hi")])
+        assert result.cost is not None
+        assert result.cost.model_dump() == pytest.approx(
+            Cost(
+                input_cost=0.3,
+                output_cost=0.2,
+                cache_read_cost=0.02,
+                cache_creation_cost=write_cost,
+                total_cost=0.52 + write_cost,
+            ).model_dump()
+        )
 
     def test_unknown_model_none_cost(self, sync_provider: OpenAIProvider, respx_mock: respx.MockRouter) -> None:
         completion = _completion("totally-unknown")

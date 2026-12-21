@@ -30,14 +30,18 @@ DATA_ZONE_MULTIPLIER = 1.1
 """Default commercial Data Zone Standard premium over global pricing.
 
 US pricing is 1.1x; EU uses the same default except for the models that
-``data_zone_multiplier`` bills at 1.2x. Kimi-K2.6 and Kimi-K2.7-Code output remains an
-unmodeled exception, billing at 1.25x global. Non-commercial data zones are not
+``data_zone_multiplier`` bills at 1.2x. Two exceptions are unmodeled: Kimi-K2.6 and
+Kimi-K2.7-Code output bills at 1.25x global, and GPT-5.6 12-hour cache writes bill at
+1.2x in the EU. Non-commercial data zones are not
 modeled and run higher: the Asia-Pacific data zone is ~1.2x and the US Government
 sovereign cloud is ~1.375x. Use ``register_pricing()`` for any of these.
 """
 
 _EU_DATA_ZONE_MULTIPLIER = 1.2
 _EU_DATA_ZONE_PREMIUM_MODELS = (
+    "gpt-6.3-astra",
+    "gpt-6.2-astra",
+    "gpt-6.2-sol",
     "gpt-6.1-sol",
     "gpt-6.1-terra",
     "gpt-6-astra",
@@ -49,6 +53,7 @@ _EU_DATA_ZONE_PREMIUM_MODELS = (
     "deepseek-v4.1-flash",
     "cohere-embed-v5",
     "mistral-large-4",
+    "kimi-k3.1-pro",
 )
 
 REGIONAL_MULTIPLIER = 1.1
@@ -94,15 +99,72 @@ _PRICING: dict[str, ModelPricing] = {
     # --- OpenAI: GPT-6 and GPT-5.6 families ---
     # Rates come from the Azure "{6-astra,5.6 sol,...} {ShortCo,LongCo} ... Std Gl 1M Tokens"
     # meters. gpt-6 and gpt-5.6 are the only AOAI families Azure meters cache writes for
-    # ("Cd Wr"), at 1.25x the input rate; every other family exposes cached input only. Azure
-    # labels the second tier LongCo without publishing the boundary, so the 272K threshold comes
-    # from OpenAI's rule. The bare "gpt-5.6" alias routes to Sol. There is deliberately no bare
-    # "gpt-6" key: other gpt-6 models would inherit Astra's rates instead of returning None.
+    # ("Cd Wr"), at 1.25x the input rate for 30-minute writes and 2.5x for 12-hour writes; every
+    # other family exposes cached input only. Azure labels the second tier LongCo without
+    # publishing the boundary, so the 272K threshold comes from OpenAI's rule. The bare "gpt-5.6"
+    # alias routes to Sol. There is deliberately no bare "gpt-6" key: other gpt-6 models would
+    # inherit Astra's rates instead of returning None.
     #
-    # Azure bills cache writes but does not report them: the usage object carries only
-    # cached_tokens, a read counter. So the cache-write rates below apply only when a caller
-    # passes cache_creation_tokens to calculate_azure_foundry_cost directly. In a cost derived
-    # from an Azure response those tokens stay inside input_tokens and bill at 1.0x, not 1.25x.
+    # Azure reports written tokens as cache_write_tokens without a TTL, so a cost derived from an
+    # Azure response uses the 30-minute rate. The 12-hour rate applies only when a caller passes
+    # cache_creation_tokens_by_ttl to calculate_azure_foundry_cost directly.
+    "gpt-6.3-astra": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(8.00),
+                output_cost_per_token=per_million_tokens(40.00),
+                cache_read_cost_per_token=per_million_tokens(0.40),
+                cache_creation_cost_per_token=per_million_tokens(10.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(20.00)},
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(16.00),
+                output_cost_per_token=per_million_tokens(60.00),
+                cache_read_cost_per_token=per_million_tokens(0.80),
+                cache_creation_cost_per_token=per_million_tokens(20.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(40.00)},
+                min_input_tokens=272_000,
+            ),
+        ],
+    ),
+    "gpt-6.2-astra": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(8.00),
+                output_cost_per_token=per_million_tokens(40.00),
+                cache_read_cost_per_token=per_million_tokens(0.40),
+                cache_creation_cost_per_token=per_million_tokens(10.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(20.00)},
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(16.00),
+                output_cost_per_token=per_million_tokens(60.00),
+                cache_read_cost_per_token=per_million_tokens(0.80),
+                cache_creation_cost_per_token=per_million_tokens(20.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(40.00)},
+                min_input_tokens=272_000,
+            ),
+        ],
+    ),
+    "gpt-6.2-sol": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(2.00),
+                output_cost_per_token=per_million_tokens(10.00),
+                cache_read_cost_per_token=per_million_tokens(0.10),
+                cache_creation_cost_per_token=per_million_tokens(2.50),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(5.00)},
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(4.00),
+                output_cost_per_token=per_million_tokens(15.00),
+                cache_read_cost_per_token=per_million_tokens(0.20),
+                cache_creation_cost_per_token=per_million_tokens(5.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(10.00)},
+                min_input_tokens=272_000,
+            ),
+        ],
+    ),
     "gpt-6.1-sol": ModelPricing(
         tiers=[
             PricingTier(
@@ -110,12 +172,14 @@ _PRICING: dict[str, ModelPricing] = {
                 output_cost_per_token=per_million_tokens(10.00),
                 cache_read_cost_per_token=per_million_tokens(0.10),
                 cache_creation_cost_per_token=per_million_tokens(2.50),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(5.00)},
             ),
             PricingTier(
                 input_cost_per_token=per_million_tokens(4.00),
                 output_cost_per_token=per_million_tokens(15.00),
                 cache_read_cost_per_token=per_million_tokens(0.20),
                 cache_creation_cost_per_token=per_million_tokens(5.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(10.00)},
                 min_input_tokens=272_000,
             ),
         ],
@@ -127,12 +191,14 @@ _PRICING: dict[str, ModelPricing] = {
                 output_cost_per_token=per_million_tokens(5.00),
                 cache_read_cost_per_token=per_million_tokens(0.05),
                 cache_creation_cost_per_token=per_million_tokens(1.25),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(2.50)},
             ),
             PricingTier(
                 input_cost_per_token=per_million_tokens(2.00),
                 output_cost_per_token=per_million_tokens(7.50),
                 cache_read_cost_per_token=per_million_tokens(0.10),
                 cache_creation_cost_per_token=per_million_tokens(2.50),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(5.00)},
                 min_input_tokens=272_000,
             ),
         ],
@@ -144,12 +210,14 @@ _PRICING: dict[str, ModelPricing] = {
                 output_cost_per_token=per_million_tokens(50.00),
                 cache_read_cost_per_token=per_million_tokens(1.00),
                 cache_creation_cost_per_token=per_million_tokens(12.50),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(25.00)},
             ),
             PricingTier(
                 input_cost_per_token=per_million_tokens(20.00),
                 output_cost_per_token=per_million_tokens(75.00),
                 cache_read_cost_per_token=per_million_tokens(2.00),
                 cache_creation_cost_per_token=per_million_tokens(25.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(50.00)},
                 min_input_tokens=272_000,
             ),
         ],
@@ -161,12 +229,14 @@ _PRICING: dict[str, ModelPricing] = {
                 output_cost_per_token=per_million_tokens(10.00),
                 cache_read_cost_per_token=per_million_tokens(0.20),
                 cache_creation_cost_per_token=per_million_tokens(2.50),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(5.00)},
             ),
             PricingTier(
                 input_cost_per_token=per_million_tokens(4.00),
                 output_cost_per_token=per_million_tokens(15.00),
                 cache_read_cost_per_token=per_million_tokens(0.40),
                 cache_creation_cost_per_token=per_million_tokens(5.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(10.00)},
                 min_input_tokens=272_000,
             ),
         ],
@@ -178,12 +248,14 @@ _PRICING: dict[str, ModelPricing] = {
                 output_cost_per_token=per_million_tokens(0.50),
                 cache_read_cost_per_token=per_million_tokens(0.01),
                 cache_creation_cost_per_token=per_million_tokens(0.125),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(0.25)},
             ),
             PricingTier(
                 input_cost_per_token=per_million_tokens(0.20),
                 output_cost_per_token=per_million_tokens(0.75),
                 cache_read_cost_per_token=per_million_tokens(0.02),
                 cache_creation_cost_per_token=per_million_tokens(0.25),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(0.50)},
                 min_input_tokens=272_000,
             ),
         ],
@@ -195,12 +267,14 @@ _PRICING: dict[str, ModelPricing] = {
                 output_cost_per_token=per_million_tokens(20.00),
                 cache_read_cost_per_token=per_million_tokens(0.40),
                 cache_creation_cost_per_token=per_million_tokens(5.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(10.00)},
             ),
             PricingTier(
                 input_cost_per_token=per_million_tokens(8.00),
                 output_cost_per_token=per_million_tokens(30.00),
                 cache_read_cost_per_token=per_million_tokens(0.80),
                 cache_creation_cost_per_token=per_million_tokens(10.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(20.00)},
                 min_input_tokens=272_000,
             ),
         ],
@@ -212,12 +286,14 @@ _PRICING: dict[str, ModelPricing] = {
                 output_cost_per_token=per_million_tokens(20.00),
                 cache_read_cost_per_token=per_million_tokens(0.40),
                 cache_creation_cost_per_token=per_million_tokens(5.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(10.00)},
             ),
             PricingTier(
                 input_cost_per_token=per_million_tokens(8.00),
                 output_cost_per_token=per_million_tokens(30.00),
                 cache_read_cost_per_token=per_million_tokens(0.80),
                 cache_creation_cost_per_token=per_million_tokens(10.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(20.00)},
                 min_input_tokens=272_000,
             ),
         ],
@@ -229,12 +305,14 @@ _PRICING: dict[str, ModelPricing] = {
                 output_cost_per_token=per_million_tokens(12.00),
                 cache_read_cost_per_token=per_million_tokens(0.20),
                 cache_creation_cost_per_token=per_million_tokens(2.50),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(5.00)},
             ),
             PricingTier(
                 input_cost_per_token=per_million_tokens(4.00),
                 output_cost_per_token=per_million_tokens(18.00),
                 cache_read_cost_per_token=per_million_tokens(0.40),
                 cache_creation_cost_per_token=per_million_tokens(5.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(10.00)},
                 min_input_tokens=272_000,
             ),
         ],
@@ -246,12 +324,14 @@ _PRICING: dict[str, ModelPricing] = {
                 output_cost_per_token=per_million_tokens(1.20),
                 cache_read_cost_per_token=per_million_tokens(0.02),
                 cache_creation_cost_per_token=per_million_tokens(0.25),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(0.50)},
             ),
             PricingTier(
                 input_cost_per_token=per_million_tokens(0.40),
                 output_cost_per_token=per_million_tokens(1.80),
                 cache_read_cost_per_token=per_million_tokens(0.04),
                 cache_creation_cost_per_token=per_million_tokens(0.50),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(1.00)},
                 min_input_tokens=272_000,
             ),
         ],
@@ -924,10 +1004,20 @@ _PRICING: dict[str, ModelPricing] = {
         tiers=[PricingTier(input_cost_per_token=per_million_tokens(0.12), output_cost_per_token=0.0)]
     ),
     # --- MoonshotAI Kimi. Runtime `model` ids per the Azure model catalog are Kimi-K2.5 /
-    # Kimi-K2.6 / Kimi-K2.7-Code (the "FW-"/"FW Kimi" form is only the Fireworks billing meter,
-    # not the deployable id). The rates below are the Azure "K2.x ... glbl" meters, matching the
-    # base-is-global convention used by every other model. Note that Kimi-K2-Thinking still has a
-    # live retail meter but was retired 2026-03-29, so it is deliberately absent. ---
+    # Kimi-K2.6 / Kimi-K2.7-Code / Kimi-K3.1-Pro. The "FW-" ids are separate Fireworks-hosted
+    # deployments with their own meters and are not priced here. The rates below are the Azure
+    # "K2.x ... glbl" and "Kimi 3.1 ... Glbl" meters, matching the base-is-global
+    # convention used by every other model. Note that Kimi-K2-Thinking still has a live retail
+    # meter but was retired 2026-03-29, so it is deliberately absent. ---
+    "Kimi-K3.1-Pro": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(2.30),
+                output_cost_per_token=per_million_tokens(11.50),
+                cache_read_cost_per_token=per_million_tokens(0.23),
+            ),
+        ],
+    ),
     "Kimi-K2.5": ModelPricing(
         tiers=[
             PricingTier(
@@ -1064,7 +1154,28 @@ def calculate_azure_foundry_cost(model: str, usage: Usage) -> Cost | None:
     pricing = resolve_pricing(model, _PRICING_BY_PREFIX)
     if pricing is None:
         return None
+    return calculate_usage_cost(usage, pricing)
+
+
+def calculate_usage_cost(usage: Usage, pricing: ModelPricing) -> Cost:
+    """Calculate cost, billing cache writes at the input rate wherever ``pricing`` has no write rate.
+
+    Azure publishes a cache-write rate only for some models. ``calculate_cost`` treats a missing
+    rate as zero, which would bill the written tokens for free.
+    """
+    if usage.cache_creation_tokens or usage.cache_creation_tokens_by_ttl:
+        schedules = [s.model_copy(update={"tiers": _with_write_rates(s.tiers)}) for s in pricing.schedules or []]
+        pricing = ModelPricing(tiers=_with_write_rates(pricing.tiers), schedules=schedules or None)
     return calculate_cost(usage, pricing)
+
+
+def _with_write_rates(tiers: list[PricingTier]) -> list[PricingTier]:
+    return [
+        tier.model_copy(update={"cache_creation_cost_per_token": tier.input_cost_per_token})
+        if tier.cache_creation_cost_per_token is None
+        else tier
+        for tier in tiers
+    ]
 
 
 def data_zone_multiplier(model: str, data_zone: Literal["us", "eu"]) -> float:

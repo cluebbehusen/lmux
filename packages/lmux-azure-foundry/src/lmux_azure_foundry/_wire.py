@@ -35,6 +35,7 @@ class WireChoice(BaseModel):
 
 class WirePromptTokensDetails(BaseModel):
     cached_tokens: int | None = None
+    cache_write_tokens: int | None = None
 
 
 class WireCompletionTokensDetails(BaseModel):
@@ -119,6 +120,7 @@ class WireOutputItem(BaseModel):
 
 class WireResponsesInputDetails(BaseModel):
     cached_tokens: int | None = None
+    cache_write_tokens: int | None = None
 
 
 class WireResponsesOutputDetails(BaseModel):

@@ -146,7 +146,7 @@ class TestCalculateOpenAICost:
     @pytest.mark.parametrize(
         ("model", "input_rate", "output_rate", "cache_read_rate", "cache_write_rate"),
         [
-            ("gpt-5.6-sol", 4.00, 20.00, 0.40, 5.00),
+            ("gpt-5.6-sol", 5.00, 30.00, 0.50, 6.25),
             ("gpt-5.6-terra", 2.00, 12.00, 0.20, 2.50),
             ("gpt-5.6-luna", 0.20, 1.20, 0.02, 0.25),
         ],
@@ -172,7 +172,7 @@ class TestCalculateOpenAICost:
     @pytest.mark.parametrize(
         ("model", "input_rate", "output_rate", "cache_read_rate", "cache_write_rate"),
         [
-            ("gpt-5.6-sol", 8.00, 30.00, 0.80, 10.00),
+            ("gpt-5.6-sol", 10.00, 45.00, 1.00, 12.50),
             ("gpt-5.6-terra", 4.00, 18.00, 0.40, 5.00),
             ("gpt-5.6-luna", 0.40, 1.80, 0.04, 0.50),
         ],
@@ -204,6 +204,37 @@ class TestCalculateOpenAICost:
             total_cost=input_cost + output_cost + cache_read_cost + cache_creation_cost,
         )
 
+    @pytest.mark.parametrize(
+        ("model", "expected"),
+        [
+            (
+                "chat-latest",
+                Cost(
+                    input_cost=0.25, output_cost=0.03, cache_read_cost=0.005, cache_creation_cost=0.2, total_cost=0.485
+                ),
+            ),
+            (
+                "gpt-6-astra-law",
+                Cost(input_cost=0.5, output_cost=0.05, cache_read_cost=0.01, cache_creation_cost=0.4, total_cost=0.96),
+            ),
+        ],
+    )
+    @pytest.mark.parametrize("by_ttl", [None, {"30m": 40_000}])
+    def test_cache_writes_bill_at_the_input_rate_without_a_write_rate(
+        self, model: str, expected: Cost, by_ttl: dict[str, int] | None
+    ) -> None:
+        """OpenAI publishes no cache-write price for these; the written tokens must not become free."""
+        usage = Usage(
+            input_tokens=100_000,
+            output_tokens=1000,
+            cache_read_tokens=10_000,
+            cache_creation_tokens=40_000,
+            cache_creation_tokens_by_ttl=by_ttl,
+        )
+        cost = calculate_openai_cost(model, usage)
+        assert cost is not None
+        assert cost.model_dump() == pytest.approx(expected.model_dump())
+
     def test_gpt_5_6_bare_alias_matches_sol(self) -> None:
         """The bare gpt-5.6 alias mirrors gpt-5.6-sol, not the cheaper gpt-5 prefix."""
         usage = Usage(input_tokens=1000, output_tokens=500)
@@ -211,8 +242,41 @@ class TestCalculateOpenAICost:
         sol = calculate_openai_cost("gpt-5.6-sol", usage)
         assert bare is not None
         assert sol is not None
-        assert bare.input_cost == pytest.approx(1000 * 4.00 / 1_000_000)
+        assert bare.input_cost == pytest.approx(1000 * 5.00 / 1_000_000)
         assert bare.total_cost == pytest.approx(sol.total_cost)
+
+    @pytest.mark.parametrize(
+        ("model", "base_rates", "long_context_rates"),
+        [
+            ("gpt-6.3-astra", (8.00, 40.00, 0.40, 10.00, 20.00), (16.00, 60.00, 0.80, 20.00, 40.00)),
+            ("gpt-6.3-astra-law", (8.00, 40.00, 0.40, 10.00, 20.00), (16.00, 60.00, 0.80, 20.00, 40.00)),
+            ("gpt-6.3-astra-healthcare", (8.00, 40.00, 0.40, 10.00, 20.00), (16.00, 60.00, 0.80, 20.00, 40.00)),
+            ("gpt-6.2-cyber", (40.00, 200.00, 2.00, 50.00, 100.00), (80.00, 300.00, 4.00, 100.00, 200.00)),
+        ],
+    )
+    def test_gpt_6_2_and_6_3_rates(
+        self,
+        model: str,
+        base_rates: tuple[float, float, float, float, float],
+        long_context_rates: tuple[float, float, float, float, float],
+    ) -> None:
+        for input_tokens, rates in ((100_000, base_rates), (300_000, long_context_rates)):
+            input_rate, output_rate, cache_read_rate, write_30m_rate, write_12h_rate = rates
+            usage = Usage(
+                input_tokens=input_tokens,
+                output_tokens=1000,
+                cache_read_tokens=10_000,
+                cache_creation_tokens=30_000,
+                cache_creation_tokens_by_ttl={"30m": 10_000, "12h": 20_000},
+            )
+            cost = calculate_openai_cost(model, usage)
+            assert cost is not None
+            assert cost.input_cost == pytest.approx((input_tokens - 40_000) * input_rate / 1_000_000)
+            assert cost.output_cost == pytest.approx(1000 * output_rate / 1_000_000)
+            assert cost.cache_read_cost == pytest.approx(10_000 * cache_read_rate / 1_000_000)
+            assert cost.cache_creation_cost == pytest.approx(
+                (10_000 * write_30m_rate + 20_000 * write_12h_rate) / 1_000_000
+            )
 
     def test_gpt_4o_2024_05_13_snapshot(self) -> None:
         """The 2024-05-13 snapshot is priced above current gpt-4o (5/15) with no cached-input rate."""
@@ -256,7 +320,7 @@ class TestRegionalUpliftApplies:
     def test_applies_to_gpt_5_6_family(self, model: str) -> None:
         assert regional_uplift_applies(model) is True
 
-    @pytest.mark.parametrize("model", ["gpt-6-astra", "gpt-6-astra-2026-09-03"])
+    @pytest.mark.parametrize("model", ["gpt-6-astra", "gpt-6-astra-2026-09-03", "gpt-6.3-astra"])
     def test_applies_to_gpt_6_family(self, model: str) -> None:
         assert regional_uplift_applies(model) is True
 
@@ -274,6 +338,24 @@ class TestRegionalUpliftApplies:
         assert regional_uplift_applies(model) is False
         # The sibling that does share the prefix must still take the uplift.
         assert regional_uplift_applies(model.removesuffix("-cyber")) is True
+
+    @pytest.mark.parametrize(
+        ("model", "eligible_sibling"),
+        [
+            ("gpt-6.2-cyber", "gpt-6.2-astra"),
+            ("gpt-6.3-astra-law", "gpt-6.3-astra"),
+            ("gpt-6-astra-healthcare", "gpt-6-astra"),
+            ("gpt-6-luna-healthcare", "gpt-6-luna"),
+            ("gpt-6.1-sol-healthcare", "gpt-6.1-sol"),
+            ("gpt-6.1-terra-healthcare", "gpt-6.1-terra"),
+            ("gpt-6.2-astra-healthcare", "gpt-6.2-astra"),
+            ("gpt-6.2-sol-healthcare", "gpt-6.2-sol"),
+            ("gpt-6.3-astra-healthcare", "gpt-6.3-astra"),
+        ],
+    )
+    def test_does_not_apply_to_specialized_gpt_6_variants(self, model: str, eligible_sibling: str) -> None:
+        assert regional_uplift_applies(model) is False
+        assert regional_uplift_applies(eligible_sibling) is True
 
     @pytest.mark.parametrize("model", ["gpt-5.6-cyber-2026-08-01", "gpt-5.5-cyber-2026-04-23"])
     def test_does_not_apply_to_dated_cyber_snapshots(self, model: str) -> None:

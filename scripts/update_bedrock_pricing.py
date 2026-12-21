@@ -12,10 +12,13 @@ Bedrock identifiers.
 Regional overrides for every Region are included by default (a handful of Regions -- notably
 GovCloud -- price some models above us-east-1); ``--regions`` narrows this for quick partial runs.
 
+AWS removes retired models from the price list. lmux keeps pricing for them, so entries in the
+committed tables that AWS no longer lists are carried forward at their last known rates.
+
 Usage:
-    python3 scripts/update_bedrock_pricing.py --write            # all Regions
-    python3 scripts/update_bedrock_pricing.py                    # stdout, all Regions
-    python3 scripts/update_bedrock_pricing.py --regions eu-west-1 ap-northeast-1
+    uv run python scripts/update_bedrock_pricing.py --write            # all Regions
+    uv run python scripts/update_bedrock_pricing.py                    # stdout, all Regions
+    uv run python scripts/update_bedrock_pricing.py --regions eu-west-1 ap-northeast-1
 """
 
 import argparse
@@ -24,14 +27,19 @@ import re
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, fields, replace
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any, NoReturn
 
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError, EndpointConnectionError
+
+from lmux.cost import ModelPricing
+from lmux_aws_bedrock.cost import _PRICING as COMMITTED_PRICING
+from lmux_aws_bedrock.cost import _REGIONAL_PRICING as COMMITTED_REGIONAL_PRICING
 
 API_BASE = "https://pricing.us-east-1.amazonaws.com"
 DEFAULT_REGION = "us-east-1"
@@ -72,9 +80,11 @@ FM_SERVICENAME_MAP: dict[str, str] = {
     "Claude Mythos 5.1": "anthropic.claude-mythos-5-1",
     "Claude Mythos 5": "anthropic.claude-mythos-5-v1",
     "Claude Mythos Preview": "anthropic.claude-mythos-preview",
+    "Claude Opus 5.6": "anthropic.claude-opus-5-6",
     "Claude Opus 5.5": "anthropic.claude-opus-5-5",
     "Claude Opus 5": "anthropic.claude-opus-5-v1",
     "Claude Sonnet 5": "anthropic.claude-sonnet-5-v1",
+    "Claude Sonnet 5.6": "anthropic.claude-sonnet-5-6",
     "Claude Sonnet 5.5": "anthropic.claude-sonnet-5-5",
     "Claude Haiku 5.5": "anthropic.claude-haiku-5-5",
     "Claude Opus 4.8": "anthropic.claude-opus-4-8-v1",
@@ -114,6 +124,14 @@ FM_SERVICENAME_MAP: dict[str, str] = {
     "Meta Llama 2 Chat 13B": "meta.llama2-13b-chat-v1",
     "Meta Llama 2 Chat 70B": "meta.llama2-70b-chat-v1",
     # OpenAI
+    "OpenAI Daybreak Blue: GPT-6 Sol": "openai.gpt-daybreak-blue-6-sol",
+    "OpenAI Daybreak Blue: GPT-6 Luna": "openai.gpt-daybreak-blue-6-luna",
+    "OpenAI Daybreak Blue: GPT-5.6 Sol": "openai.gpt-daybreak-blue-5.6-sol",
+    "OpenAI Daybreak Red: GPT-6 Cyber": "openai.gpt-6-cyber",
+    "OpenAI Daybreak Red: GPT-5.6 Cyber": "openai.gpt-5.6-cyber",
+    "OpenAI GPT-6.3 Astra": "openai.gpt-6.3-astra",
+    "OpenAI GPT-6.2 Astra": "openai.gpt-6.2-astra",
+    "OpenAI GPT-6.2 Sol": "openai.gpt-6.2-sol",
     "OpenAI GPT-6.1 Sol": "openai.gpt-6.1-sol",
     "OpenAI GPT-6.1 Terra": "openai.gpt-6.1-terra",
     "OpenAI GPT-6 Astra": "openai.gpt-6-astra",
@@ -226,15 +244,15 @@ INFERENCE_PROFILE_PREFIXES = ("us.", "eu.", "apac.", "au.", "jp.", "ca.", "in.")
 # Gated models are absent from list_foundation_models and list_inference_profiles, so none of their
 # profiles are discovered. These document a global. profile on their model card; without a key of its
 # own it would strip to the bare model and bill the standard rate instead of the lower Global rate.
-GATED_GLOBAL_PROFILE_MODELS = frozenset({"anthropic.claude-mythos-5-1", "anthropic.claude-mythos-5-2"})
-
-# Inference profiles AWS stopped listing once their model retired. lmux keeps pricing for
-# legacy models, so these keys are re-added instead of dropping out on regeneration.
-RETIRED_PROFILE_IDS = frozenset(
+GATED_GLOBAL_PROFILE_MODELS = frozenset(
     {
-        "us.anthropic.claude-sonnet-4-20250514-v1",
-        "eu.anthropic.claude-sonnet-4-20250514-v1",
-        "apac.anthropic.claude-sonnet-4-20250514-v1",
+        "anthropic.claude-mythos-5-1",
+        "anthropic.claude-mythos-5-2",
+        "openai.gpt-5.6-cyber",
+        "openai.gpt-6-cyber",
+        "openai.gpt-daybreak-blue-5.6-sol",
+        "openai.gpt-daybreak-blue-6-luna",
+        "openai.gpt-daybreak-blue-6-sol",
     }
 )
 
@@ -354,6 +372,8 @@ KNOWN_UNRESOLVED_IDS: frozenset[str] = frozenset(
         # The key is itself the real (retired) Bedrock model ID, so its entry is reachable.
         "ai21.j2-mid-v1",
         "ai21.j2-ultra-v1",
+        "ai21.jamba-1-5-large-v1",
+        "ai21.jamba-1-5-mini-v1",
         "ai21.jamba-instruct-v1",
         "amazon.nova-premier-v1",
         "amazon.titan-text-express-v1",
@@ -384,6 +404,12 @@ KNOWN_UNRESOLVED_IDS: frozenset[str] = frozenset(
         "anthropic.claude-3-sonnet-20240229-v1",
         "anthropic.claude-opus-4-20250514-v1",
         "anthropic.claude-sonnet-4-20250514-v1",
+        # Gated models, absent from the catalog. IDs taken from their AWS model cards.
+        "openai.gpt-5.6-cyber",
+        "openai.gpt-6-cyber",
+        "openai.gpt-daybreak-blue-5.6-sol",
+        "openai.gpt-daybreak-blue-6-luna",
+        "openai.gpt-daybreak-blue-6-sol",
         # Not confirmed reachable: the real ID may differ, which would price these as None.
         # These are live models rather than retirements, tracked as a separate known gap.
         "amazon.nova-2-omni-v1",
@@ -497,6 +523,42 @@ class ModelPrices:
     @property
     def has_lctx(self) -> bool:
         return self.lctx_input_cost is not None
+
+
+# Rates AWS billed before a price change, kept so an earlier ``as_of`` date still prices correctly.
+# The price list only carries current rates. Maps a model ID to the date the current rates took
+# effect and the us-east-1 rates before it.
+PAST_PRICES: dict[str, tuple[date, ModelPrices]] = {
+    "global.openai.gpt-5.6-sol": (
+        date(2026, 12, 1),
+        ModelPrices(
+            input_cost=Decimal("4.0"),
+            output_cost=Decimal("20.0"),
+            cache_read_cost=Decimal("0.4"),
+            cache_write_cost=Decimal("5.0"),
+            lctx_input_cost=Decimal("8.0"),
+            lctx_output_cost=Decimal("30.0"),
+            lctx_cache_read_cost=Decimal("0.8"),
+            lctx_cache_write_cost=Decimal("10.0"),
+        ),
+    ),
+    **dict.fromkeys(
+        ("openai.gpt-5.6-sol", "us.openai.gpt-5.6-sol"),
+        (
+            date(2026, 12, 1),
+            ModelPrices(
+                input_cost=Decimal("4.4"),
+                output_cost=Decimal("22.0"),
+                cache_read_cost=Decimal("0.44"),
+                cache_write_cost=Decimal("5.5"),
+                lctx_input_cost=Decimal("8.8"),
+                lctx_output_cost=Decimal("33.0"),
+                lctx_cache_read_cost=Decimal("0.88"),
+                lctx_cache_write_cost=Decimal("11.0"),
+            ),
+        ),
+    ),
+}
 
 
 def resolve_pricing_ids(
@@ -865,7 +927,10 @@ def _parse_fm_dimension(usagetype: str) -> tuple[str, bool] | None:
         "inputTextRequestCount",
         "Cohere_Embed",
     ]
-    if any(p in field for p in skip_patterns):
+    # Snake_case meters end in their service tier. Every tier shares one dimension key, so any
+    # tier other than Standard (batch, ultrafast) would overwrite the standard rate.
+    is_other_tier = "_tokens" in field and not field.endswith("_standard")
+    if is_other_tier or any(p in field for p in skip_patterns):
         return None
 
     is_lctx = any(marker in field for marker in ("_LCtx", "_lctx", "_long_ctx"))
@@ -1053,13 +1118,29 @@ def merge_pricing(
 
 
 def compute_regional_diffs(default: dict[str, ModelPrices], regional: dict[str, ModelPrices]) -> dict[str, ModelPrices]:
-    """Return only models whose regional pricing differs from the default."""
+    """Return only models whose regional pricing differs from the default.
+
+    A Region that matches the default's base tier but publishes no long-context input rate is not a
+    difference: an override without that tier would bill long-context calls at the base rate.
+    """
     diffs: dict[str, ModelPrices] = {}
     for model_id, reg_prices in regional.items():
         def_prices = default.get(model_id)
+        if (
+            def_prices is not None
+            and def_prices.has_lctx
+            and not reg_prices.has_lctx
+            and not _prices_differ(_without_lctx(def_prices), _without_lctx(reg_prices))
+        ):
+            continue
         if def_prices is None or _prices_differ(def_prices, reg_prices):
             diffs[model_id] = reg_prices
     return diffs
+
+
+def _without_lctx(mp: ModelPrices) -> ModelPrices:
+    """Return a copy of ``mp`` with the long-context tier removed."""
+    return replace(mp, **{field.name: None for field in fields(mp) if field.name.startswith("lctx_")})
 
 
 def _tier_is_emittable(input_cost: Decimal | None, output_cost: Decimal | None, *, is_embedding: bool) -> bool:
@@ -1110,6 +1191,50 @@ def _prices_differ(a: ModelPrices, b: ModelPrices) -> bool:
     )
 
 
+# ── Carrying forward delisted models ─────────────────────────────────────────
+
+
+def _committed_prices(pricing: ModelPricing) -> ModelPrices:
+    """Convert a committed table entry's rates in effect today back to per-million prices."""
+
+    def per_million(rate: float | None) -> Decimal | None:
+        return None if rate is None else Decimal(str(rate * 1_000_000))
+
+    today = datetime.now(UTC).date()
+    tiers = pricing.tiers
+    for schedule in pricing.schedules or []:
+        if schedule.valid_from <= today:
+            tiers = schedule.tiers
+    base = tiers[0]
+    prices = ModelPrices(
+        input_cost=per_million(base.input_cost_per_token),
+        output_cost=per_million(base.output_cost_per_token),
+        cache_read_cost=per_million(base.cache_read_cost_per_token),
+        cache_write_cost=per_million(base.cache_creation_cost_per_token),
+        cache_write_1h_cost=per_million((base.cache_creation_cost_per_token_by_ttl or {}).get("1h")),
+    )
+    if len(tiers) == 1:
+        return prices
+    lctx = tiers[1]
+    return replace(
+        prices,
+        lctx_input_cost=per_million(lctx.input_cost_per_token),
+        lctx_output_cost=per_million(lctx.output_cost_per_token),
+        lctx_cache_read_cost=per_million(lctx.cache_read_cost_per_token),
+        lctx_cache_write_cost=per_million(lctx.cache_creation_cost_per_token),
+        lctx_cache_write_1h_cost=per_million((lctx.cache_creation_cost_per_token_by_ttl or {}).get("1h")),
+    )
+
+
+def delisted_prices(committed: Mapping[str, ModelPricing], listed: Collection[str]) -> dict[str, ModelPrices]:
+    """Return committed entries whose IDs AWS no longer lists, at their last known rates.
+
+    ``listed`` must hold every ID AWS still prices, not only the ones about to be written. A Region
+    whose rate now matches us-east-1 is still listed, and its old override has to be dropped.
+    """
+    return {model_id: _committed_prices(p) for model_id, p in committed.items() if model_id not in listed}
+
+
 # ── Code generation ──────────────────────────────────────────────────────────
 
 
@@ -1158,8 +1283,8 @@ def generate_cost_py(
 ) -> str:
     """Generate the complete cost.py source code."""
     lines: list[str] = []
-    has_dated = any(_dated_schedule_for(mid) for mid in pricing) or any(
-        _dated_schedule_for(mid) for region in (regional or {}).values() for mid in region
+    has_dated = any(_is_dated(mid) for mid in pricing) or any(
+        _is_dated(mid) for region in (regional or {}).values() for mid in region
     )
     _emit_header(lines, has_regional=bool(regional), has_dated=has_dated)
     _emit_pricing_dict(lines, pricing)
@@ -1454,8 +1579,8 @@ def generate_shared_anthropic_py(
 ) -> str:
     """Generate the lmux_bedrock_shared.pricing source (Anthropic-on-Bedrock subset)."""
     lines: list[str] = []
-    has_dated = any(_dated_schedule_for(mid) for mid in pricing) or any(
-        _dated_schedule_for(mid) for models in (regional or {}).values() for mid in models
+    has_dated = any(_is_dated(mid) for mid in pricing) or any(
+        _is_dated(mid) for models in (regional or {}).values() for mid in models
     )
     _emit_shared_header(lines, has_dated=has_dated)
     lines.append("ANTHROPIC_PRICING: dict[str, ModelPricing] = {")
@@ -1480,6 +1605,22 @@ def _dated_schedule_for(model_id: str) -> tuple[date, Decimal] | None:
         if needle in model_id:
             return schedule
     return None
+
+
+def _is_dated(model_id: str) -> bool:
+    return model_id in PAST_PRICES or _dated_schedule_for(model_id) is not None
+
+
+def _split_by_date(model_id: str, current: ModelPrices) -> tuple[ModelPrices, tuple[date, ModelPrices] | None]:
+    """Return the base rates and, for a dated price change, when it applies and the rates it brings."""
+    if model_id in PAST_PRICES:
+        valid_from, earlier = PAST_PRICES[model_id]
+        return earlier, (valid_from, current)
+    schedule = _dated_schedule_for(model_id)
+    if schedule is None:
+        return current, None
+    valid_from, multiplier = schedule
+    return current, (valid_from, _scale_prices(current, multiplier))
 
 
 def _scale_prices(mp: ModelPrices, multiplier: Decimal) -> ModelPrices:
@@ -1514,15 +1655,15 @@ def _emit_model_pricing(lines: list[str], model_id: str, mp: ModelPrices, indent
     lctx_threshold = _lctx_threshold(model_id)
 
     lines.append(f'{pad}"{model_id}": ModelPricing(')
-    _emit_tiers_block(lines, mp, is_emb, indent + 4, lctx_threshold)
+    base, scheduled = _split_by_date(model_id, mp)
+    _emit_tiers_block(lines, base, is_emb, indent + 4, lctx_threshold)
 
-    schedule = _dated_schedule_for(model_id)
-    if schedule is not None:
-        valid_from, multiplier = schedule
+    if scheduled is not None:
+        valid_from, scheduled_prices = scheduled
         lines.append(f"{pad}    schedules=[")
         lines.append(f"{pad}        PricingSchedule(")
         lines.append(f"{pad}            valid_from=date({valid_from.year}, {valid_from.month}, {valid_from.day}),")
-        _emit_tiers_block(lines, _scale_prices(mp, multiplier), is_emb, indent + 12, lctx_threshold)
+        _emit_tiers_block(lines, scheduled_prices, is_emb, indent + 12, lctx_threshold)
         lines.append(f"{pad}        ),")
         lines.append(f"{pad}    ],")
 
@@ -1620,6 +1761,26 @@ def _die(msg: str) -> NoReturn:
     raise SystemExit(1)
 
 
+def _build_default_table(
+    default_pricing: dict[str, ModelPrices], global_pricing: dict[str, ModelPrices], real_profile_ids: list[str]
+) -> dict[str, ModelPrices]:
+    """Add inference profile entries and committed entries AWS no longer lists to the us-east-1 prices.
+
+    A committed profile that AWS stopped listing follows its base model's current rate while the
+    base is still priced, and otherwise keeps its last known rate.
+    """
+    gated_global_profiles = [f"global.{model_id}" for model_id in sorted(GATED_GLOBAL_PROFILE_MODELS)]
+    expanded = expand_with_real_profiles(
+        default_pricing, global_pricing, [*real_profile_ids, *gated_global_profiles, *sorted(COMMITTED_PRICING)]
+    )
+    _info(f"Total entries after inference profile expansion: {len(expanded)}")
+
+    delisted = delisted_prices(COMMITTED_PRICING, expanded)
+    if delisted:
+        _info(f"Keeping {len(delisted)} delisted entries at their last known rates: {sorted(delisted)}")
+    return {**expanded, **delisted}
+
+
 def _region_overrides(  # noqa: PLR0913
     reg_bedrock: dict[str, Any],
     reg_fm: dict[str, Any],
@@ -1641,6 +1802,8 @@ def _region_overrides(  # noqa: PLR0913
     default table's ``global.`` keys). A Global override is emitted only for those: some models
     carry a Global *meter* in the price list but no invokable Global profile, so a ``global.`` key
     for them would price a call that cannot be made.
+
+    Overrides committed for models the Region no longer lists are kept (see :func:`delisted_prices`).
     """
     reg_mantle, reg_mantle_global = parse_mantle_models(reg_bedrock)
     reg_amazon, reg_amazon_global = parse_amazon_models(reg_bedrock, fallback_to_global=False)
@@ -1652,6 +1815,9 @@ def _region_overrides(  # noqa: PLR0913
     reg_global = resolve_pricing_ids(
         merge_pricing(reg_mantle_global, reg_amazon_global, reg_foundation_global), resolution_map
     )
+    delisted = delisted_prices(
+        COMMITTED_REGIONAL_PRICING.get(region, {}), reg_std.keys() | {f"global.{mid}" for mid in reg_global}
+    )
     reg_global = {mid: mp for mid, mp in reg_global.items() if mid in global_models}
     global_diffs, global_dropped = drop_unemittable(compute_regional_diffs(global_pricing, reg_global))
 
@@ -1660,7 +1826,10 @@ def _region_overrides(  # noqa: PLR0913
     for model_id, reason in global_dropped:
         _warn(f"  {region}: global.{model_id} — {reason}; falling back to us-east-1 global pricing")
 
-    return {**std_diffs, **{f"global.{model_id}": mp for model_id, mp in global_diffs.items()}}
+    if delisted:
+        _info(f"  {region}: keeping {len(delisted)} delisted overrides: {sorted(delisted)}")
+
+    return {**delisted, **std_diffs, **{f"global.{model_id}": mp for model_id, mp in global_diffs.items()}}
 
 
 def _fetch_regional_diffs(
@@ -1785,11 +1954,7 @@ def main() -> None:
         default_pricing = resolve_pricing_ids(default_pricing, resolution_map)
         global_pricing = resolve_pricing_ids(global_pricing, resolution_map)
 
-    gated_global_profiles = [f"global.{model_id}" for model_id in sorted(GATED_GLOBAL_PROFILE_MODELS)]
-    expanded_pricing = expand_with_real_profiles(
-        default_pricing, global_pricing, [*real_profile_ids, *gated_global_profiles, *sorted(RETIRED_PROFILE_IDS)]
-    )
-    _info(f"Total entries after inference profile expansion: {len(expanded_pricing)}")
+    expanded_pricing = _build_default_table(default_pricing, global_pricing, real_profile_ids)
 
     # Regional pricing (compared against unexpanded default/global, re-keyed the same way). Only
     # models with a real Global profile (a "global." key in the expanded table) get Global overrides.

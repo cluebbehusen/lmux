@@ -279,6 +279,17 @@ ANTHROPIC_PRICING: dict[str, ModelPricing] = {
             ),
         ],
     ),
+    "anthropic.claude-opus-5-6": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(4.4),
+                output_cost_per_token=per_million_tokens(22.0),
+                cache_read_cost_per_token=per_million_tokens(0.22),
+                cache_creation_cost_per_token=per_million_tokens(5.5),
+                cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(8.8)},
+            ),
+        ],
+    ),
     "anthropic.claude-sonnet-4-20250514-v1": ModelPricing(
         tiers=[
             PricingTier(
@@ -323,6 +334,17 @@ ANTHROPIC_PRICING: dict[str, ModelPricing] = {
         ],
     ),
     "anthropic.claude-sonnet-5-5": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(2.2),
+                output_cost_per_token=per_million_tokens(11.0),
+                cache_read_cost_per_token=per_million_tokens(0.11),
+                cache_creation_cost_per_token=per_million_tokens(2.75),
+                cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(4.4)},
+            ),
+        ],
+    ),
+    "anthropic.claude-sonnet-5-6": ModelPricing(
         tiers=[
             PricingTier(
                 input_cost_per_token=per_million_tokens(2.2),
@@ -861,6 +883,17 @@ ANTHROPIC_PRICING: dict[str, ModelPricing] = {
             ),
         ],
     ),
+    "global.anthropic.claude-opus-5-6": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(4.0),
+                output_cost_per_token=per_million_tokens(20.0),
+                cache_read_cost_per_token=per_million_tokens(0.2),
+                cache_creation_cost_per_token=per_million_tokens(5.0),
+                cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(8.0)},
+            ),
+        ],
+    ),
     "global.anthropic.claude-sonnet-4-20250514-v1": ModelPricing(
         tiers=[
             PricingTier(
@@ -915,6 +948,17 @@ ANTHROPIC_PRICING: dict[str, ModelPricing] = {
             ),
         ],
     ),
+    "global.anthropic.claude-sonnet-5-6": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(2.0),
+                output_cost_per_token=per_million_tokens(10.0),
+                cache_read_cost_per_token=per_million_tokens(0.1),
+                cache_creation_cost_per_token=per_million_tokens(2.5),
+                cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(4.0)},
+            ),
+        ],
+    ),
     "in.anthropic.claude-haiku-4-5-20251001-v1": ModelPricing(
         tiers=[
             PricingTier(
@@ -923,6 +967,25 @@ ANTHROPIC_PRICING: dict[str, ModelPricing] = {
                 cache_read_cost_per_token=per_million_tokens(0.11),
                 cache_creation_cost_per_token=per_million_tokens(1.375),
                 cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(2.2)},
+            ),
+        ],
+    ),
+    "in.anthropic.claude-haiku-5-5": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(0.11),
+                output_cost_per_token=per_million_tokens(0.55),
+                cache_read_cost_per_token=per_million_tokens(0.011),
+                cache_creation_cost_per_token=per_million_tokens(0.1375),
+                cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(0.22)},
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(0.55),
+                output_cost_per_token=per_million_tokens(2.75),
+                cache_read_cost_per_token=per_million_tokens(0.055),
+                cache_creation_cost_per_token=per_million_tokens(0.6875),
+                cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(1.1)},
+                min_input_tokens=100000,
             ),
         ],
     ),
@@ -943,6 +1006,17 @@ ANTHROPIC_PRICING: dict[str, ModelPricing] = {
                 input_cost_per_token=per_million_tokens(2.2),
                 output_cost_per_token=per_million_tokens(11.0),
                 cache_read_cost_per_token=per_million_tokens(0.22),
+                cache_creation_cost_per_token=per_million_tokens(2.75),
+                cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(4.4)},
+            ),
+        ],
+    ),
+    "in.anthropic.claude-sonnet-5-6": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(2.2),
+                output_cost_per_token=per_million_tokens(11.0),
+                cache_read_cost_per_token=per_million_tokens(0.11),
                 cache_creation_cost_per_token=per_million_tokens(2.75),
                 cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(4.4)},
             ),
@@ -1030,6 +1104,17 @@ ANTHROPIC_PRICING: dict[str, ModelPricing] = {
                 cache_read_cost_per_token=per_million_tokens(0.33),
                 cache_creation_cost_per_token=per_million_tokens(4.125),
                 cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(6.6)},
+            ),
+        ],
+    ),
+    "jp.anthropic.claude-sonnet-5-5": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(2.2),
+                output_cost_per_token=per_million_tokens(11.0),
+                cache_read_cost_per_token=per_million_tokens(0.11),
+                cache_creation_cost_per_token=per_million_tokens(2.75),
+                cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(4.4)},
             ),
         ],
     ),
@@ -1188,6 +1273,17 @@ ANTHROPIC_PRICING: dict[str, ModelPricing] = {
             ),
         ],
     ),
+    "us.anthropic.claude-opus-5-6": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(4.4),
+                output_cost_per_token=per_million_tokens(22.0),
+                cache_read_cost_per_token=per_million_tokens(0.22),
+                cache_creation_cost_per_token=per_million_tokens(5.5),
+                cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(8.8)},
+            ),
+        ],
+    ),
     "us.anthropic.claude-sonnet-4-20250514-v1": ModelPricing(
         tiers=[
             PricingTier(
@@ -1232,6 +1328,17 @@ ANTHROPIC_PRICING: dict[str, ModelPricing] = {
         ],
     ),
     "us.anthropic.claude-sonnet-5-5": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(2.2),
+                output_cost_per_token=per_million_tokens(11.0),
+                cache_read_cost_per_token=per_million_tokens(0.11),
+                cache_creation_cost_per_token=per_million_tokens(2.75),
+                cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(4.4)},
+            ),
+        ],
+    ),
+    "us.anthropic.claude-sonnet-5-6": ModelPricing(
         tiers=[
             PricingTier(
                 input_cost_per_token=per_million_tokens(2.2),
@@ -1478,6 +1585,17 @@ ANTHROPIC_REGIONAL_PRICING: dict[str, dict[str, ModelPricing]] = {
                 ),
             ],
         ),
+        "anthropic.claude-opus-5-6": ModelPricing(
+            tiers=[
+                PricingTier(
+                    input_cost_per_token=per_million_tokens(4.8),
+                    output_cost_per_token=per_million_tokens(24.0),
+                    cache_read_cost_per_token=per_million_tokens(0.24),
+                    cache_creation_cost_per_token=per_million_tokens(6.0),
+                    cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(9.6)},
+                ),
+            ],
+        ),
         "anthropic.claude-sonnet-4-5-20250929-v1": ModelPricing(
             tiers=[
                 PricingTier(
@@ -1501,6 +1619,17 @@ ANTHROPIC_REGIONAL_PRICING: dict[str, dict[str, ModelPricing]] = {
             ],
         ),
         "anthropic.claude-sonnet-5-5": ModelPricing(
+            tiers=[
+                PricingTier(
+                    input_cost_per_token=per_million_tokens(2.4),
+                    output_cost_per_token=per_million_tokens(12.0),
+                    cache_read_cost_per_token=per_million_tokens(0.12),
+                    cache_creation_cost_per_token=per_million_tokens(3.0),
+                    cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(4.8)},
+                ),
+            ],
+        ),
+        "anthropic.claude-sonnet-5-6": ModelPricing(
             tiers=[
                 PricingTier(
                     input_cost_per_token=per_million_tokens(2.4),
@@ -1624,6 +1753,17 @@ ANTHROPIC_REGIONAL_PRICING: dict[str, dict[str, ModelPricing]] = {
                 ),
             ],
         ),
+        "anthropic.claude-opus-5-6": ModelPricing(
+            tiers=[
+                PricingTier(
+                    input_cost_per_token=per_million_tokens(4.8),
+                    output_cost_per_token=per_million_tokens(24.0),
+                    cache_read_cost_per_token=per_million_tokens(0.24),
+                    cache_creation_cost_per_token=per_million_tokens(6.0),
+                    cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(9.6)},
+                ),
+            ],
+        ),
         "anthropic.claude-sonnet-4-5-20250929-v1": ModelPricing(
             tiers=[
                 PricingTier(
@@ -1647,6 +1787,17 @@ ANTHROPIC_REGIONAL_PRICING: dict[str, dict[str, ModelPricing]] = {
             ],
         ),
         "anthropic.claude-sonnet-5-5": ModelPricing(
+            tiers=[
+                PricingTier(
+                    input_cost_per_token=per_million_tokens(2.4),
+                    output_cost_per_token=per_million_tokens(12.0),
+                    cache_read_cost_per_token=per_million_tokens(0.12),
+                    cache_creation_cost_per_token=per_million_tokens(3.0),
+                    cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(4.8)},
+                ),
+            ],
+        ),
+        "anthropic.claude-sonnet-5-6": ModelPricing(
             tiers=[
                 PricingTier(
                     input_cost_per_token=per_million_tokens(2.4),

@@ -75,6 +75,25 @@ class TestCalculateBedrockCost:
         assert cost.cache_creation_cost == pytest.approx(cache_write_rate)
 
     @pytest.mark.parametrize(
+        ("model", "input_rate", "output_rate"),
+        [
+            ("global.openai.gpt-5.6-sol", (4.00, 5.00), (20.00, 30.00)),
+            ("openai.gpt-5.6-sol", (4.40, 5.50), (22.00, 33.00)),
+            ("us.openai.gpt-5.6-sol", (4.40, 5.50), (22.00, 33.00)),
+        ],
+    )
+    def test_gpt_5_6_sol_keeps_its_rates_from_before_2026_12_01(
+        self, model: str, input_rate: tuple[float, float], output_rate: tuple[float, float]
+    ) -> None:
+        usage = Usage(input_tokens=200_000, output_tokens=10_000)
+        before = calculate_bedrock_cost(model, usage, as_of=date(2026, 11, 30))
+        after = calculate_bedrock_cost(model, usage, as_of=date(2026, 12, 1))
+        assert before is not None
+        assert after is not None
+        assert (before.input_cost, after.input_cost) == pytest.approx([0.2 * rate for rate in input_rate])
+        assert (before.output_cost, after.output_cost) == pytest.approx([0.01 * rate for rate in output_rate])
+
+    @pytest.mark.parametrize(
         ("input_tokens", "input_rate", "output_rate", "cache_write_rate"),
         [(272_000, 2.64, 15.84, 3.30), (272_001, 5.28, 23.76, 6.60)],
     )
@@ -88,6 +107,36 @@ class TestCalculateBedrockCost:
         assert cost.input_cost == pytest.approx((input_tokens - 100_000) * input_rate / 1_000_000)
         assert cost.output_cost == pytest.approx(output_rate)
         assert cost.cache_creation_cost == pytest.approx(0.1 * cache_write_rate)
+
+    @pytest.mark.parametrize(
+        ("model", "standard_rates", "global_rates"),
+        [
+            ("openai.gpt-5.6-sol", (5.50, 33.00), (5.00, 30.00)),
+            ("openai.gpt-6.3-astra", (8.80, 44.00), (8.00, 40.00)),
+            ("openai.gpt-6.2-astra", (8.80, 44.00), (8.00, 40.00)),
+            ("openai.gpt-6.2-sol", (2.20, 11.00), (2.00, 10.00)),
+            ("openai.gpt-6-astra", (11.00, 55.00), (10.00, 50.00)),
+            ("openai.gpt-6.1-sol", (2.20, 11.00), (2.00, 10.00)),
+            ("openai.gpt-6-cyber", (22.00, 110.00), (20.00, 100.00)),
+            ("openai.gpt-5.6-cyber", (13.75, 82.50), (12.50, 75.00)),
+            ("openai.gpt-daybreak-blue-6-sol", (2.20, 11.00), (2.00, 10.00)),
+            ("amazon.ergo-1.0", (1.10, 3.30), (1.00, 3.00)),
+        ],
+    )
+    def test_standard_and_global_rates(
+        self, model: str, standard_rates: tuple[float, float], global_rates: tuple[float, float]
+    ) -> None:
+        """AWS also meters faster, pricier tiers for some of these; the table holds only Standard."""
+        usage = Usage(input_tokens=100_000, output_tokens=100_000)
+        for model_id, (input_rate, output_rate) in (
+            (model, standard_rates),
+            (f"us.{model}", standard_rates),
+            (f"global.{model}", global_rates),
+        ):
+            cost = calculate_bedrock_cost(model_id, usage)
+            assert cost is not None
+            assert cost.input_cost == pytest.approx(0.1 * input_rate)
+            assert cost.output_cost == pytest.approx(0.1 * output_rate)
 
     def test_regional_only_model_prices_in_its_region(self) -> None:
         usage = Usage(input_tokens=1_000_000, output_tokens=1_000_000)
