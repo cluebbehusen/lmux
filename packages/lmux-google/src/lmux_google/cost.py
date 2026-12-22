@@ -28,12 +28,73 @@ from lmux.types import Cost, Usage
 
 _PRICING: dict[str, ModelPricing] = {
     # ── Google Gemini 4 ────────────────────────────────────────
+    # On 2027-01-12, cache writes on these models go from the input rate to 1.25x it.
+    "gemini-helium": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(1.50),
+                output_cost_per_token=per_million_tokens(7.50),
+                cache_read_cost_per_token=per_million_tokens(0.075),
+                cache_creation_cost_per_token=per_million_tokens(1.50),
+            ),
+        ],
+        schedules=[
+            PricingSchedule(
+                valid_from=date(2027, 1, 12),
+                tiers=[
+                    PricingTier(
+                        input_cost_per_token=per_million_tokens(1.50),
+                        output_cost_per_token=per_million_tokens(7.50),
+                        cache_read_cost_per_token=per_million_tokens(0.075),
+                        cache_creation_cost_per_token=per_million_tokens(1.875),
+                    ),
+                ],
+            ),
+        ],
+    ),
+    "gemini-4-neon": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(3.00),
+                output_cost_per_token=per_million_tokens(15.00),
+                cache_read_cost_per_token=per_million_tokens(0.15),
+                cache_creation_cost_per_token=per_million_tokens(3.00),
+            ),
+        ],
+        schedules=[
+            PricingSchedule(
+                valid_from=date(2027, 1, 12),
+                tiers=[
+                    PricingTier(
+                        input_cost_per_token=per_million_tokens(3.00),
+                        output_cost_per_token=per_million_tokens(15.00),
+                        cache_read_cost_per_token=per_million_tokens(0.15),
+                        cache_creation_cost_per_token=per_million_tokens(3.75),
+                    ),
+                ],
+            ),
+        ],
+    ),
     "gemini-4-hydrogen": ModelPricing(
         tiers=[
             PricingTier(
                 input_cost_per_token=per_million_tokens(1.50),
                 output_cost_per_token=per_million_tokens(7.50),
                 cache_read_cost_per_token=per_million_tokens(0.075),
+                cache_creation_cost_per_token=per_million_tokens(1.50),
+            ),
+        ],
+        schedules=[
+            PricingSchedule(
+                valid_from=date(2027, 1, 12),
+                tiers=[
+                    PricingTier(
+                        input_cost_per_token=per_million_tokens(1.50),
+                        output_cost_per_token=per_million_tokens(7.50),
+                        cache_read_cost_per_token=per_million_tokens(0.075),
+                        cache_creation_cost_per_token=per_million_tokens(1.875),
+                    ),
+                ],
             ),
         ],
     ),
@@ -487,6 +548,8 @@ costs replayed against an earlier date take no multiplier.
 # the preview Gemini 3 models publish no Non-global rate, so they bill list price
 # everywhere.
 _VERTEX_PREMIUM_PRICING_MODELS = (
+    "gemini-helium",
+    "gemini-4-neon",
     "gemini-4-hydrogen",
     "gemini-4-carbon",
     "gemini-4-argon",

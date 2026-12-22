@@ -3,6 +3,7 @@
 import asyncio
 import json
 from collections.abc import Callable
+from datetime import date
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -11,7 +12,7 @@ import pytest
 import respx
 from pytest_mock import MockerFixture
 
-from lmux.cost import ModelPricing, PricingTier
+from lmux.cost import ModelPricing, PricingSchedule, PricingTier
 from lmux.exceptions import AuthenticationError, InvalidRequestError, ProviderError
 from lmux.types import (
     CachePointContent,
@@ -1148,6 +1149,23 @@ class TestRegisterPricing:
         result = sync_provider.chat("ft:custom-model", [UserMessage(content="Hi")])
         assert result.cost is not None
         assert result.cost.input_cost == pytest.approx(1000 * 5e-6)
+
+    def test_custom_cache_write_rate_on_scheduled_long_context_tier(
+        self, sync_provider: AzureFoundryProvider, gpt6_completion: dict[str, Any], respx_mock: respx.MockRouter
+    ) -> None:
+        gpt6_completion["usage"]["prompt_tokens_details"]["cache_write_tokens"] = 50_000
+        _ok_chat(gpt6_completion, respx_mock, model="gpt-6-astra")
+        base = PricingTier(input_cost_per_token=10e-6, output_cost_per_token=20e-6, cache_read_cost_per_token=1e-6)
+        long_context = base.model_copy(update={"cache_creation_cost_per_token": 12e-6, "min_input_tokens": 50_000})
+        schedule = PricingSchedule(valid_from=date(2026, 1, 1), tiers=[base, long_context])
+        sync_provider.register_pricing("gpt-6-astra", ModelPricing(tiers=[base], schedules=[schedule]))
+        result = sync_provider.chat("gpt-6-astra", [UserMessage(content="Hi")])
+        assert result.cost is not None
+        assert result.cost.model_dump() == pytest.approx(
+            Cost(
+                input_cost=0.3, output_cost=0.2, cache_read_cost=0.02, cache_creation_cost=0.6, total_cost=1.12
+            ).model_dump()
+        )
 
     def test_custom_overrides_builtin(
         self, sync_provider: AzureFoundryProvider, completion: dict[str, Any], respx_mock: respx.MockRouter

@@ -146,7 +146,7 @@ class TestCalculateOpenAICost:
     @pytest.mark.parametrize(
         ("model", "input_rate", "output_rate", "cache_read_rate", "cache_write_rate"),
         [
-            ("gpt-5.6-sol", 4.00, 20.00, 0.40, 5.00),
+            ("gpt-5.6-sol", 5.00, 30.00, 0.50, 6.25),
             ("gpt-5.6-terra", 2.00, 12.00, 0.20, 2.50),
             ("gpt-5.6-luna", 0.20, 1.20, 0.02, 0.25),
         ],
@@ -172,7 +172,7 @@ class TestCalculateOpenAICost:
     @pytest.mark.parametrize(
         ("model", "input_rate", "output_rate", "cache_read_rate", "cache_write_rate"),
         [
-            ("gpt-5.6-sol", 8.00, 30.00, 0.80, 10.00),
+            ("gpt-5.6-sol", 10.00, 45.00, 1.00, 12.50),
             ("gpt-5.6-terra", 4.00, 18.00, 0.40, 5.00),
             ("gpt-5.6-luna", 0.40, 1.80, 0.04, 0.50),
         ],
@@ -204,6 +204,16 @@ class TestCalculateOpenAICost:
             total_cost=input_cost + output_cost + cache_read_cost + cache_creation_cost,
         )
 
+    def test_cache_writes_bill_at_the_input_rate_without_a_write_rate(self) -> None:
+        usage = Usage(input_tokens=100_000, output_tokens=1000, cache_read_tokens=10_000, cache_creation_tokens=40_000)
+        cost = calculate_openai_cost("chat-latest", usage)
+        assert cost is not None
+        assert cost.model_dump() == pytest.approx(
+            Cost(
+                input_cost=0.25, output_cost=0.03, cache_read_cost=0.005, cache_creation_cost=0.2, total_cost=0.485
+            ).model_dump()
+        )
+
     def test_gpt_5_6_bare_alias_matches_sol(self) -> None:
         """The bare gpt-5.6 alias mirrors gpt-5.6-sol, not the cheaper gpt-5 prefix."""
         usage = Usage(input_tokens=1000, output_tokens=500)
@@ -211,7 +221,7 @@ class TestCalculateOpenAICost:
         sol = calculate_openai_cost("gpt-5.6-sol", usage)
         assert bare is not None
         assert sol is not None
-        assert bare.input_cost == pytest.approx(1000 * 4.00 / 1_000_000)
+        assert bare.input_cost == pytest.approx(1000 * 5.00 / 1_000_000)
         assert bare.total_cost == pytest.approx(sol.total_cost)
 
     def test_gpt_4o_2024_05_13_snapshot(self) -> None:

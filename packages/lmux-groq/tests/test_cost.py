@@ -138,8 +138,8 @@ class TestCalculateGroqCost:
         usage = Usage(input_tokens=1000, output_tokens=500, cache_read_tokens=200)
         cost = calculate_groq_cost("openai/gpt-oss-safeguard-20b", usage)
         assert cost is not None
-        assert cost.cache_read_cost == pytest.approx(200 * 0.0375 / 1_000_000)
-        assert cost.input_cost == pytest.approx(800 * 0.075 / 1_000_000)
+        assert cost.cache_read_cost == pytest.approx(200 * 0.09 / 1_000_000)
+        assert cost.input_cost == pytest.approx(800 * 0.17 / 1_000_000)
 
     def test_with_cache_tokens_kimi(self) -> None:
         usage = Usage(input_tokens=1000, output_tokens=500, cache_read_tokens=300)

@@ -288,12 +288,14 @@ class TestMapChatCompletion:
             "usage": {
                 "prompt_tokens": 10,
                 "completion_tokens": 25,
-                "prompt_tokens_details": {"cached_tokens": 50},
+                "prompt_tokens_details": {"cached_tokens": 50, "cache_write_tokens": 30},
                 "completion_tokens_details": {"reasoning_tokens": 20},
             },
         }
         result = map_chat_completion(WireCompletion.model_validate(completion), "azure-foundry", _noop_cost)
-        assert result.usage == Usage(input_tokens=10, output_tokens=25, cache_read_tokens=50, reasoning_tokens=20)
+        assert result.usage == Usage(
+            input_tokens=10, output_tokens=25, cache_read_tokens=50, cache_creation_tokens=30, reasoning_tokens=20
+        )
 
     def test_none_usage(self) -> None:
         completion = {
@@ -466,13 +468,15 @@ class TestMapResponsesResponse:
             "usage": {
                 "input_tokens": 10,
                 "output_tokens": 5,
-                "input_tokens_details": {"cached_tokens": 3},
+                "input_tokens_details": {"cached_tokens": 3, "cache_write_tokens": 2},
                 "output_tokens_details": {"reasoning_tokens": 4},
             },
         }
         result = map_responses_response(WireResponsesResponse.model_validate(response), "azure-foundry", _noop_cost)
         assert result.output_text == ""
-        assert result.usage == Usage(input_tokens=10, output_tokens=5, cache_read_tokens=3, reasoning_tokens=4)
+        assert result.usage == Usage(
+            input_tokens=10, output_tokens=5, cache_read_tokens=3, cache_creation_tokens=2, reasoning_tokens=4
+        )
 
     def test_no_usage(self) -> None:
         response = {"id": "resp_1", "model": "gpt-5-pro", "output": []}

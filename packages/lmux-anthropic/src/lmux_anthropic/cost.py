@@ -57,6 +57,41 @@ _PRICING: dict[str, ModelPricing] = {
             ),
         ],
     ),
+    # Microsoft Foundry serves fast mode under separate "-fast" model IDs, billed at 2x the
+    # standard rate. The cache multipliers apply on top of the fast mode input rate.
+    "claude-fable-5-2-fast": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(16.00),
+                output_cost_per_token=per_million_tokens(80.00),
+                cache_read_cost_per_token=per_million_tokens(0.40),
+                cache_creation_cost_per_token=per_million_tokens(20.00),
+                cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(32.00)},
+            ),
+        ],
+    ),
+    "claude-mythos-5-2-fast": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(16.00),
+                output_cost_per_token=per_million_tokens(80.00),
+                cache_read_cost_per_token=per_million_tokens(0.40),
+                cache_creation_cost_per_token=per_million_tokens(20.00),
+                cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(32.00)},
+            ),
+        ],
+    ),
+    "claude-opus-5-5-fast": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(8.00),
+                output_cost_per_token=per_million_tokens(40.00),
+                cache_read_cost_per_token=per_million_tokens(0.40),
+                cache_creation_cost_per_token=per_million_tokens(10.00),
+                cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(16.00)},
+            ),
+        ],
+    ),
     # Claude Fable 5.1 / Mythos 5.1 family. These need explicit keys ahead of the 5.0
     # entries: input, output and cache writes match, but cache reads are 0.025x input
     # rather than the 0.1x Fable 5 / Mythos 5 use, so prefix-matching claude-fable-5
@@ -106,6 +141,18 @@ _PRICING: dict[str, ModelPricing] = {
             ),
         ],
     ),
+    # Claude Opus 5.6 / 5.5
+    "claude-opus-5-6": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(4.00),
+                output_cost_per_token=per_million_tokens(20.00),
+                cache_read_cost_per_token=per_million_tokens(0.20),
+                cache_creation_cost_per_token=per_million_tokens(5.00),
+                cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(8.00)},
+            ),
+        ],
+    ),
     "claude-opus-5-5": ModelPricing(
         tiers=[
             PricingTier(
@@ -129,7 +176,18 @@ _PRICING: dict[str, ModelPricing] = {
             ),
         ],
     ),
-    # Claude Sonnet 5.5 family
+    # Claude Sonnet 5.6 / 5.5
+    "claude-sonnet-5-6": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(2.00),
+                output_cost_per_token=per_million_tokens(10.00),
+                cache_read_cost_per_token=per_million_tokens(0.10),
+                cache_creation_cost_per_token=per_million_tokens(2.50),
+                cache_creation_cost_per_token_by_ttl={"1h": per_million_tokens(4.00)},
+            ),
+        ],
+    ),
     "claude-sonnet-5-5": ModelPricing(
         tiers=[
             PricingTier(

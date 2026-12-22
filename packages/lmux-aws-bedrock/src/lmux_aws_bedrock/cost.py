@@ -13,7 +13,7 @@ Pricing source: https://aws.amazon.com/bedrock/pricing/
 
 from datetime import date
 
-from lmux.cost import ModelPricing, PricingTier, calculate_cost, per_million_tokens
+from lmux.cost import ModelPricing, PricingSchedule, PricingTier, calculate_cost, per_million_tokens
 from lmux.types import Cost, Usage
 from lmux_bedrock_shared.pricing import (
     ANTHROPIC_PRICING,
@@ -27,6 +27,16 @@ from lmux_bedrock_shared.pricing import (
 
 _PRICING: dict[str, ModelPricing] = {
     # -- Amazon Nova / Titan -------------------------------------
+    "amazon.ergo-1.0": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(1.1),
+                output_cost_per_token=per_million_tokens(3.3),
+                cache_read_cost_per_token=per_million_tokens(0.033),
+                cache_creation_cost_per_token=per_million_tokens(1.375),
+            ),
+        ],
+    ),
     "amazon.nova-2-lite-v1": ModelPricing(
         tiers=[
             PricingTier(
@@ -216,6 +226,16 @@ _PRICING: dict[str, ModelPricing] = {
             ),
         ],
     ),
+    "global.amazon.ergo-1.0": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(1.0),
+                output_cost_per_token=per_million_tokens(3.0),
+                cache_read_cost_per_token=per_million_tokens(0.03),
+                cache_creation_cost_per_token=per_million_tokens(1.25),
+            ),
+        ],
+    ),
     "global.amazon.nova-2-lite-v1": ModelPricing(
         tiers=[
             PricingTier(
@@ -231,6 +251,16 @@ _PRICING: dict[str, ModelPricing] = {
                 input_cost_per_token=per_million_tokens(0.33),
                 output_cost_per_token=per_million_tokens(2.75),
                 cache_read_cost_per_token=per_million_tokens(0.0825),
+            ),
+        ],
+    ),
+    "us.amazon.ergo-1.0": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(1.1),
+                output_cost_per_token=per_million_tokens(3.3),
+                cache_read_cost_per_token=per_million_tokens(0.033),
+                cache_creation_cost_per_token=per_million_tokens(1.375),
             ),
         ],
     ),
@@ -951,6 +981,16 @@ _PRICING: dict[str, ModelPricing] = {
             ),
         ],
     ),
+    "global.openai.gpt-5.6-cyber": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(12.5),
+                output_cost_per_token=per_million_tokens(75.0),
+                cache_read_cost_per_token=per_million_tokens(1.25),
+                cache_creation_cost_per_token=per_million_tokens(15.625),
+            ),
+        ],
+    ),
     "global.openai.gpt-5.6-luna": ModelPricing(
         tiers=[
             PricingTier(
@@ -984,6 +1024,26 @@ _PRICING: dict[str, ModelPricing] = {
                 min_input_tokens=272000,
             ),
         ],
+        schedules=[
+            PricingSchedule(
+                valid_from=date(2026, 12, 1),
+                tiers=[
+                    PricingTier(
+                        input_cost_per_token=per_million_tokens(5.0),
+                        output_cost_per_token=per_million_tokens(30.0),
+                        cache_read_cost_per_token=per_million_tokens(0.5),
+                        cache_creation_cost_per_token=per_million_tokens(6.25),
+                    ),
+                    PricingTier(
+                        input_cost_per_token=per_million_tokens(10.0),
+                        output_cost_per_token=per_million_tokens(45.0),
+                        cache_read_cost_per_token=per_million_tokens(1.0),
+                        cache_creation_cost_per_token=per_million_tokens(12.5),
+                        min_input_tokens=272000,
+                    ),
+                ],
+            ),
+        ],
     ),
     "global.openai.gpt-5.6-terra": ModelPricing(
         tiers=[
@@ -1015,6 +1075,23 @@ _PRICING: dict[str, ModelPricing] = {
                 output_cost_per_token=per_million_tokens(75.0),
                 cache_read_cost_per_token=per_million_tokens(2.0),
                 cache_creation_cost_per_token=per_million_tokens(25.0),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "global.openai.gpt-6-cyber": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(20.0),
+                output_cost_per_token=per_million_tokens(100.0),
+                cache_read_cost_per_token=per_million_tokens(2.0),
+                cache_creation_cost_per_token=per_million_tokens(25.0),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(40.0),
+                output_cost_per_token=per_million_tokens(150.0),
+                cache_read_cost_per_token=per_million_tokens(4.0),
+                cache_creation_cost_per_token=per_million_tokens(50.0),
                 min_input_tokens=272000,
             ),
         ],
@@ -1087,6 +1164,108 @@ _PRICING: dict[str, ModelPricing] = {
             ),
         ],
     ),
+    "global.openai.gpt-6.2-astra": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(8.0),
+                output_cost_per_token=per_million_tokens(40.0),
+                cache_read_cost_per_token=per_million_tokens(0.4),
+                cache_creation_cost_per_token=per_million_tokens(10.0),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(16.0),
+                output_cost_per_token=per_million_tokens(60.0),
+                cache_read_cost_per_token=per_million_tokens(0.8),
+                cache_creation_cost_per_token=per_million_tokens(20.0),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "global.openai.gpt-6.2-sol": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(2.0),
+                output_cost_per_token=per_million_tokens(10.0),
+                cache_read_cost_per_token=per_million_tokens(0.1),
+                cache_creation_cost_per_token=per_million_tokens(2.5),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(4.0),
+                output_cost_per_token=per_million_tokens(15.0),
+                cache_read_cost_per_token=per_million_tokens(0.2),
+                cache_creation_cost_per_token=per_million_tokens(5.0),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "global.openai.gpt-6.3-astra": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(8.0),
+                output_cost_per_token=per_million_tokens(40.0),
+                cache_read_cost_per_token=per_million_tokens(0.4),
+                cache_creation_cost_per_token=per_million_tokens(10.0),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(16.0),
+                output_cost_per_token=per_million_tokens(60.0),
+                cache_read_cost_per_token=per_million_tokens(0.8),
+                cache_creation_cost_per_token=per_million_tokens(20.0),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "global.openai.gpt-daybreak-blue-5.6-sol": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(5.0),
+                output_cost_per_token=per_million_tokens(30.0),
+                cache_read_cost_per_token=per_million_tokens(0.5),
+                cache_creation_cost_per_token=per_million_tokens(6.25),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(10.0),
+                output_cost_per_token=per_million_tokens(45.0),
+                cache_read_cost_per_token=per_million_tokens(1.0),
+                cache_creation_cost_per_token=per_million_tokens(12.5),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "global.openai.gpt-daybreak-blue-6-luna": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(0.1),
+                output_cost_per_token=per_million_tokens(0.5),
+                cache_read_cost_per_token=per_million_tokens(0.01),
+                cache_creation_cost_per_token=per_million_tokens(0.125),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(0.2),
+                output_cost_per_token=per_million_tokens(0.75),
+                cache_read_cost_per_token=per_million_tokens(0.02),
+                cache_creation_cost_per_token=per_million_tokens(0.25),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "global.openai.gpt-daybreak-blue-6-sol": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(2.0),
+                output_cost_per_token=per_million_tokens(10.0),
+                cache_read_cost_per_token=per_million_tokens(0.2),
+                cache_creation_cost_per_token=per_million_tokens(2.5),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(4.0),
+                output_cost_per_token=per_million_tokens(15.0),
+                cache_read_cost_per_token=per_million_tokens(0.4),
+                cache_creation_cost_per_token=per_million_tokens(5.0),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
     "in.openai.gpt-5.6-luna": ModelPricing(
         tiers=[
             PricingTier(
@@ -1151,6 +1330,16 @@ _PRICING: dict[str, ModelPricing] = {
             ),
         ],
     ),
+    "openai.gpt-5.6-cyber": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(13.75),
+                output_cost_per_token=per_million_tokens(82.5),
+                cache_read_cost_per_token=per_million_tokens(1.375),
+                cache_creation_cost_per_token=per_million_tokens(17.1875),
+            ),
+        ],
+    ),
     "openai.gpt-5.6-luna": ModelPricing(
         tiers=[
             PricingTier(
@@ -1184,6 +1373,26 @@ _PRICING: dict[str, ModelPricing] = {
                 min_input_tokens=272000,
             ),
         ],
+        schedules=[
+            PricingSchedule(
+                valid_from=date(2026, 12, 1),
+                tiers=[
+                    PricingTier(
+                        input_cost_per_token=per_million_tokens(5.5),
+                        output_cost_per_token=per_million_tokens(33.0),
+                        cache_read_cost_per_token=per_million_tokens(0.55),
+                        cache_creation_cost_per_token=per_million_tokens(6.875),
+                    ),
+                    PricingTier(
+                        input_cost_per_token=per_million_tokens(11.0),
+                        output_cost_per_token=per_million_tokens(49.5),
+                        cache_read_cost_per_token=per_million_tokens(1.1),
+                        cache_creation_cost_per_token=per_million_tokens(13.75),
+                        min_input_tokens=272000,
+                    ),
+                ],
+            ),
+        ],
     ),
     "openai.gpt-5.6-terra": ModelPricing(
         tiers=[
@@ -1215,6 +1424,23 @@ _PRICING: dict[str, ModelPricing] = {
                 output_cost_per_token=per_million_tokens(82.5),
                 cache_read_cost_per_token=per_million_tokens(2.2),
                 cache_creation_cost_per_token=per_million_tokens(27.5),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "openai.gpt-6-cyber": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(22.0),
+                output_cost_per_token=per_million_tokens(110.0),
+                cache_read_cost_per_token=per_million_tokens(2.2),
+                cache_creation_cost_per_token=per_million_tokens(27.5),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(44.0),
+                output_cost_per_token=per_million_tokens(165.0),
+                cache_read_cost_per_token=per_million_tokens(4.4),
+                cache_creation_cost_per_token=per_million_tokens(55.0),
                 min_input_tokens=272000,
             ),
         ],
@@ -1283,6 +1509,108 @@ _PRICING: dict[str, ModelPricing] = {
                 output_cost_per_token=per_million_tokens(8.25),
                 cache_read_cost_per_token=per_million_tokens(0.11),
                 cache_creation_cost_per_token=per_million_tokens(2.75),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "openai.gpt-6.2-astra": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(8.8),
+                output_cost_per_token=per_million_tokens(44.0),
+                cache_read_cost_per_token=per_million_tokens(0.44),
+                cache_creation_cost_per_token=per_million_tokens(11.0),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(17.6),
+                output_cost_per_token=per_million_tokens(66.0),
+                cache_read_cost_per_token=per_million_tokens(0.88),
+                cache_creation_cost_per_token=per_million_tokens(22.0),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "openai.gpt-6.2-sol": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(2.2),
+                output_cost_per_token=per_million_tokens(11.0),
+                cache_read_cost_per_token=per_million_tokens(0.11),
+                cache_creation_cost_per_token=per_million_tokens(2.75),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(4.4),
+                output_cost_per_token=per_million_tokens(16.5),
+                cache_read_cost_per_token=per_million_tokens(0.22),
+                cache_creation_cost_per_token=per_million_tokens(5.5),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "openai.gpt-6.3-astra": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(8.8),
+                output_cost_per_token=per_million_tokens(44.0),
+                cache_read_cost_per_token=per_million_tokens(0.44),
+                cache_creation_cost_per_token=per_million_tokens(11.0),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(17.6),
+                output_cost_per_token=per_million_tokens(66.0),
+                cache_read_cost_per_token=per_million_tokens(0.88),
+                cache_creation_cost_per_token=per_million_tokens(22.0),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "openai.gpt-daybreak-blue-5.6-sol": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(5.5),
+                output_cost_per_token=per_million_tokens(33.0),
+                cache_read_cost_per_token=per_million_tokens(0.55),
+                cache_creation_cost_per_token=per_million_tokens(6.875),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(11.0),
+                output_cost_per_token=per_million_tokens(49.5),
+                cache_read_cost_per_token=per_million_tokens(1.1),
+                cache_creation_cost_per_token=per_million_tokens(13.75),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "openai.gpt-daybreak-blue-6-luna": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(0.11),
+                output_cost_per_token=per_million_tokens(0.55),
+                cache_read_cost_per_token=per_million_tokens(0.011),
+                cache_creation_cost_per_token=per_million_tokens(0.1375),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(0.22),
+                output_cost_per_token=per_million_tokens(0.825),
+                cache_read_cost_per_token=per_million_tokens(0.022),
+                cache_creation_cost_per_token=per_million_tokens(0.275),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "openai.gpt-daybreak-blue-6-sol": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(2.2),
+                output_cost_per_token=per_million_tokens(11.0),
+                cache_read_cost_per_token=per_million_tokens(0.22),
+                cache_creation_cost_per_token=per_million_tokens(2.75),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(4.4),
+                output_cost_per_token=per_million_tokens(16.5),
+                cache_read_cost_per_token=per_million_tokens(0.44),
+                cache_creation_cost_per_token=per_million_tokens(5.5),
                 min_input_tokens=272000,
             ),
         ],
@@ -1380,6 +1708,26 @@ _PRICING: dict[str, ModelPricing] = {
                 cache_read_cost_per_token=per_million_tokens(0.88),
                 cache_creation_cost_per_token=per_million_tokens(11.0),
                 min_input_tokens=272000,
+            ),
+        ],
+        schedules=[
+            PricingSchedule(
+                valid_from=date(2026, 12, 1),
+                tiers=[
+                    PricingTier(
+                        input_cost_per_token=per_million_tokens(5.5),
+                        output_cost_per_token=per_million_tokens(33.0),
+                        cache_read_cost_per_token=per_million_tokens(0.55),
+                        cache_creation_cost_per_token=per_million_tokens(6.875),
+                    ),
+                    PricingTier(
+                        input_cost_per_token=per_million_tokens(11.0),
+                        output_cost_per_token=per_million_tokens(49.5),
+                        cache_read_cost_per_token=per_million_tokens(1.1),
+                        cache_creation_cost_per_token=per_million_tokens(13.75),
+                        min_input_tokens=272000,
+                    ),
+                ],
             ),
         ],
     ),
@@ -1481,6 +1829,57 @@ _PRICING: dict[str, ModelPricing] = {
                 output_cost_per_token=per_million_tokens(8.25),
                 cache_read_cost_per_token=per_million_tokens(0.11),
                 cache_creation_cost_per_token=per_million_tokens(2.75),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "us.openai.gpt-6.2-astra": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(8.8),
+                output_cost_per_token=per_million_tokens(44.0),
+                cache_read_cost_per_token=per_million_tokens(0.44),
+                cache_creation_cost_per_token=per_million_tokens(11.0),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(17.6),
+                output_cost_per_token=per_million_tokens(66.0),
+                cache_read_cost_per_token=per_million_tokens(0.88),
+                cache_creation_cost_per_token=per_million_tokens(22.0),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "us.openai.gpt-6.2-sol": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(2.2),
+                output_cost_per_token=per_million_tokens(11.0),
+                cache_read_cost_per_token=per_million_tokens(0.11),
+                cache_creation_cost_per_token=per_million_tokens(2.75),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(4.4),
+                output_cost_per_token=per_million_tokens(16.5),
+                cache_read_cost_per_token=per_million_tokens(0.22),
+                cache_creation_cost_per_token=per_million_tokens(5.5),
+                min_input_tokens=272000,
+            ),
+        ],
+    ),
+    "us.openai.gpt-6.3-astra": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(8.8),
+                output_cost_per_token=per_million_tokens(44.0),
+                cache_read_cost_per_token=per_million_tokens(0.44),
+                cache_creation_cost_per_token=per_million_tokens(11.0),
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(17.6),
+                output_cost_per_token=per_million_tokens(66.0),
+                cache_read_cost_per_token=per_million_tokens(0.88),
+                cache_creation_cost_per_token=per_million_tokens(22.0),
                 min_input_tokens=272000,
             ),
         ],

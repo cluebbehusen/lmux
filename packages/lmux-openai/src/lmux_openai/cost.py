@@ -15,6 +15,44 @@ from lmux.types import Cost, Usage
 
 _PRICING: dict[str, ModelPricing] = {
     # GPT-6 family
+    "gpt-6.3-astra": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(8.00),
+                output_cost_per_token=per_million_tokens(40.00),
+                cache_read_cost_per_token=per_million_tokens(0.40),
+                cache_creation_cost_per_token=per_million_tokens(10.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(20.00)},
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(16.00),
+                output_cost_per_token=per_million_tokens(60.00),
+                cache_read_cost_per_token=per_million_tokens(0.80),
+                cache_creation_cost_per_token=per_million_tokens(20.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(40.00)},
+                min_input_tokens=272_000,
+            ),
+        ],
+    ),
+    "gpt-6.3-astra-law": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(8.00),
+                output_cost_per_token=per_million_tokens(40.00),
+                cache_read_cost_per_token=per_million_tokens(0.40),
+                cache_creation_cost_per_token=per_million_tokens(10.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(20.00)},
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(16.00),
+                output_cost_per_token=per_million_tokens(60.00),
+                cache_read_cost_per_token=per_million_tokens(0.80),
+                cache_creation_cost_per_token=per_million_tokens(20.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(40.00)},
+                min_input_tokens=272_000,
+            ),
+        ],
+    ),
     "gpt-6.2-astra": ModelPricing(
         tiers=[
             PricingTier(
@@ -68,6 +106,25 @@ _PRICING: dict[str, ModelPricing] = {
                 cache_read_cost_per_token=per_million_tokens(0.20),
                 cache_creation_cost_per_token=per_million_tokens(5.00),
                 cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(10.00)},
+                min_input_tokens=272_000,
+            ),
+        ],
+    ),
+    "gpt-6.2-cyber": ModelPricing(
+        tiers=[
+            PricingTier(
+                input_cost_per_token=per_million_tokens(40.00),
+                output_cost_per_token=per_million_tokens(200.00),
+                cache_read_cost_per_token=per_million_tokens(2.00),
+                cache_creation_cost_per_token=per_million_tokens(50.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(100.00)},
+            ),
+            PricingTier(
+                input_cost_per_token=per_million_tokens(80.00),
+                output_cost_per_token=per_million_tokens(300.00),
+                cache_read_cost_per_token=per_million_tokens(4.00),
+                cache_creation_cost_per_token=per_million_tokens(100.00),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(200.00)},
                 min_input_tokens=272_000,
             ),
         ],
@@ -223,23 +280,22 @@ _PRICING: dict[str, ModelPricing] = {
     # GPT-5 family
     # gpt-5.6 family (sol/terra/luna). Cache writes are billed on gpt-5.6+ only: 30-minute writes at
     # 1.25x the input rate and 12-hour writes at 2.5x (the "12h" per-TTL rate).
-    # Sol's rates are promotional, published as running through 2026-11-30;
-    # OpenAI has not published a post-promotion rate, so no PricingSchedule is set.
+    # Sol was promotionally priced at 4.00/20.00 from 2026-08-21 through 2026-11-30.
     "gpt-5.6-sol": ModelPricing(
         tiers=[
             PricingTier(
-                input_cost_per_token=per_million_tokens(4.00),
-                output_cost_per_token=per_million_tokens(20.00),
-                cache_read_cost_per_token=per_million_tokens(0.40),
-                cache_creation_cost_per_token=per_million_tokens(5.00),
-                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(10.00)},
+                input_cost_per_token=per_million_tokens(5.00),
+                output_cost_per_token=per_million_tokens(30.00),
+                cache_read_cost_per_token=per_million_tokens(0.50),
+                cache_creation_cost_per_token=per_million_tokens(6.25),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(12.50)},
             ),
             PricingTier(
-                input_cost_per_token=per_million_tokens(8.00),
-                output_cost_per_token=per_million_tokens(30.00),
-                cache_read_cost_per_token=per_million_tokens(0.80),
-                cache_creation_cost_per_token=per_million_tokens(10.00),
-                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(20.00)},
+                input_cost_per_token=per_million_tokens(10.00),
+                output_cost_per_token=per_million_tokens(45.00),
+                cache_read_cost_per_token=per_million_tokens(1.00),
+                cache_creation_cost_per_token=per_million_tokens(12.50),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(25.00)},
                 min_input_tokens=272_000,
             ),
         ],
@@ -287,18 +343,18 @@ _PRICING: dict[str, ModelPricing] = {
     "gpt-5.6": ModelPricing(
         tiers=[
             PricingTier(
-                input_cost_per_token=per_million_tokens(4.00),
-                output_cost_per_token=per_million_tokens(20.00),
-                cache_read_cost_per_token=per_million_tokens(0.40),
-                cache_creation_cost_per_token=per_million_tokens(5.00),
-                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(10.00)},
+                input_cost_per_token=per_million_tokens(5.00),
+                output_cost_per_token=per_million_tokens(30.00),
+                cache_read_cost_per_token=per_million_tokens(0.50),
+                cache_creation_cost_per_token=per_million_tokens(6.25),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(12.50)},
             ),
             PricingTier(
-                input_cost_per_token=per_million_tokens(8.00),
-                output_cost_per_token=per_million_tokens(30.00),
-                cache_read_cost_per_token=per_million_tokens(0.80),
-                cache_creation_cost_per_token=per_million_tokens(10.00),
-                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(20.00)},
+                input_cost_per_token=per_million_tokens(10.00),
+                output_cost_per_token=per_million_tokens(45.00),
+                cache_read_cost_per_token=per_million_tokens(1.00),
+                cache_creation_cost_per_token=per_million_tokens(12.50),
+                cache_creation_cost_per_token_by_ttl={"12h": per_million_tokens(25.00)},
                 min_input_tokens=272_000,
             ),
         ],
@@ -785,10 +841,10 @@ _UNPRICED_MODELS = frozenset({"gpt-5.4-cyber"})
 # 10% uplift for regional processing (data residency) endpoints. Per OpenAI, this
 # applies to the gpt-5.4 family (gpt-5.4, gpt-5.4-mini, gpt-5.4-nano, gpt-5.4-pro),
 # the gpt-5.5 family (gpt-5.5, gpt-5.5-pro), the gpt-5.6 family (sol/terra/luna),
-# and the gpt-6 family (astra/sol/luna, 6.1 sol/terra, 6.2 astra/sol).
+# and the gpt-6 family (astra/sol/luna, 6.1 sol/terra, 6.2 astra/sol, 6.3 astra).
 REGIONAL_UPLIFT = 1.1
 _REGIONAL_UPLIFT_PREFIXES = ("gpt-5.4", "gpt-5.5", "gpt-5.6", "gpt-6")
-# The "cyber", Rosalind and Astra Law variants share those family prefixes but are absent
+# The cyber, Rosalind, law and healthcare variants share those family prefixes but are absent
 # from OpenAI's data-residency eligible-model list. Matched as prefixes, like the pricing
 # table, so dated snapshots (gpt-5.6-cyber-2026-08-01) are excluded too.
 _REGIONAL_UPLIFT_EXCLUDED_PREFIXES = (
@@ -797,8 +853,17 @@ _REGIONAL_UPLIFT_EXCLUDED_PREFIXES = (
     "gpt-5.6-cyber",
     "gpt-6-cyber",
     "gpt-6-rosalind",
+    "gpt-6.2-cyber",
     "gpt-6-astra-law",
     "gpt-6.2-astra-law",
+    "gpt-6.3-astra-law",
+    "gpt-6-astra-healthcare",
+    "gpt-6-luna-healthcare",
+    "gpt-6.1-sol-healthcare",
+    "gpt-6.1-terra-healthcare",
+    "gpt-6.2-astra-healthcare",
+    "gpt-6.2-sol-healthcare",
+    "gpt-6.3-astra-healthcare",
 )
 
 
@@ -809,7 +874,28 @@ def calculate_openai_cost(model: str, usage: Usage) -> Cost | None:
     pricing = resolve_pricing(model, _PRICING_BY_PREFIX)
     if pricing is None:
         return None
+    return calculate_usage_cost(usage, pricing)
+
+
+def calculate_usage_cost(usage: Usage, pricing: ModelPricing) -> Cost:
+    """Calculate cost, billing cache writes at the input rate wherever ``pricing`` has no write rate.
+
+    OpenAI publishes a cache-write rate only for some models. ``calculate_cost`` treats a missing
+    rate as zero, which would bill the written tokens for free.
+    """
+    if usage.cache_creation_tokens or usage.cache_creation_tokens_by_ttl:
+        schedules = [s.model_copy(update={"tiers": _with_write_rates(s.tiers)}) for s in pricing.schedules or []]
+        pricing = ModelPricing(tiers=_with_write_rates(pricing.tiers), schedules=schedules or None)
     return calculate_cost(usage, pricing)
+
+
+def _with_write_rates(tiers: list[PricingTier]) -> list[PricingTier]:
+    return [
+        tier.model_copy(update={"cache_creation_cost_per_token": tier.input_cost_per_token})
+        if tier.cache_creation_cost_per_token is None
+        else tier
+        for tier in tiers
+    ]
 
 
 def regional_uplift_applies(model: str) -> bool:

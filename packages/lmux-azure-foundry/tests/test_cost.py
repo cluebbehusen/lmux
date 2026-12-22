@@ -279,6 +279,16 @@ class TestCalculateAzureFoundryCost:
         assert cache_hi.cache_read_cost == pytest.approx(200_000 * cr_hi / 1_000_000)
         assert cache_hi.cache_creation_cost == pytest.approx(100_000 * cw_hi / 1_000_000)
 
+    def test_cache_writes_bill_at_the_input_rate_without_a_write_rate(self) -> None:
+        usage = Usage(input_tokens=100_000, output_tokens=1000, cache_read_tokens=10_000, cache_creation_tokens=40_000)
+        cost = calculate_azure_foundry_cost("gpt-chat-latest", usage)
+        assert cost is not None
+        assert cost.model_dump() == pytest.approx(
+            Cost(
+                input_cost=0.25, output_cost=0.03, cache_read_cost=0.005, cache_creation_cost=0.2, total_cost=0.485
+            ).model_dump()
+        )
+
     def test_gpt_5_6_bare_alias_matches_sol(self) -> None:
         """The bare gpt-5.6 alias resolves to Sol rates, not the gpt-5 prefix (1.25/10)."""
         usage = Usage(input_tokens=100_000, output_tokens=100_000)
