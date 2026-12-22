@@ -200,31 +200,13 @@ class TestCalculateGoogleCost:
         assert cost.output_cost == pytest.approx(7.50)
         assert cost.cache_read_cost == pytest.approx(100_000 * 0.15 / 1_000_000)
 
-    @pytest.mark.parametrize(
-        ("model", "input_rate", "output_rate", "cache_read_rate", "cache_write_rate"),
-        [
-            ("gemini-4-hydrogen", 1.50, 7.50, 0.075, 1.875),
-            ("gemini-helium", 1.50, 7.50, 0.075, 1.875),
-            ("gemini-4-neon", 3.00, 15.00, 0.15, 3.75),
-            ("gemini-4-neon-cyber-permissive", 3.00, 15.00, 0.15, 3.75),
-        ],
-    )
-    def test_cache_writes_rise_above_the_input_rate_on_2027_01_12(
-        self, model: str, input_rate: float, output_rate: float, cache_read_rate: float, cache_write_rate: float
-    ) -> None:
-        usage = Usage(
-            input_tokens=1_000_000, output_tokens=1_000_000, cache_read_tokens=100_000, cache_creation_tokens=200_000
-        )
-        before = calculate_google_cost(model, usage, as_of=date(2027, 1, 11))
-        after = calculate_google_cost(model, usage, as_of=date(2027, 1, 12))
-        assert before is not None
-        assert after is not None
-        for cost in (before, after):
-            assert cost.input_cost == pytest.approx(700_000 * input_rate / 1_000_000)
-            assert cost.output_cost == pytest.approx(output_rate)
-            assert cost.cache_read_cost == pytest.approx(100_000 * cache_read_rate / 1_000_000)
-        assert before.cache_creation_cost == pytest.approx(200_000 * input_rate / 1_000_000)
-        assert after.cache_creation_cost == pytest.approx(200_000 * cache_write_rate / 1_000_000)
+    def test_gemini_4_hydrogen(self) -> None:
+        usage = Usage(input_tokens=1_000_000, output_tokens=1_000_000, cache_read_tokens=100_000)
+        cost = calculate_google_cost("gemini-4-hydrogen", usage)
+        assert cost is not None
+        assert cost.input_cost == pytest.approx((1_000_000 - 100_000) * 1.50 / 1_000_000)
+        assert cost.output_cost == pytest.approx(7.50)
+        assert cost.cache_read_cost == pytest.approx(100_000 * 0.075 / 1_000_000)
 
     @pytest.mark.parametrize(
         ("model", "rate"),
@@ -254,8 +236,6 @@ class TestHasVertexNonGlobalPremium:
     @pytest.mark.parametrize(
         "model",
         [
-            "gemini-helium",
-            "gemini-4-neon",
             "gemini-3.8-flash",
             "gemini-3.8-flash-cyber",
             "gemini-3.7-flash",

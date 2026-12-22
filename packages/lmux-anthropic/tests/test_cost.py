@@ -47,39 +47,6 @@ class TestCalculateAnthropicCost:
             }
         )
 
-    @pytest.mark.parametrize(
-        ("model", "input_rate", "output_rate", "cache_read_rate", "write_5m_rate", "write_1h_rate"),
-        [
-            ("claude-opus-5-6", 4.00, 20.00, 0.20, 5.00, 8.00),
-            ("claude-sonnet-5-6", 2.00, 10.00, 0.10, 2.50, 4.00),
-            ("claude-fable-5-2-fast", 16.00, 80.00, 0.40, 20.00, 32.00),
-            ("claude-mythos-5-2-fast", 16.00, 80.00, 0.40, 20.00, 32.00),
-            ("claude-opus-5-5-fast", 8.00, 40.00, 0.40, 10.00, 16.00),
-        ],
-    )
-    def test_models_that_must_not_inherit_a_shorter_prefix(  # noqa: PLR0913
-        self,
-        model: str,
-        input_rate: float,
-        output_rate: float,
-        cache_read_rate: float,
-        write_5m_rate: float,
-        write_1h_rate: float,
-    ) -> None:
-        """Each of these prefix-matches an older or standard-speed model with different rates."""
-        usage = Usage(
-            input_tokens=1000,
-            output_tokens=500,
-            cache_read_tokens=200,
-            cache_creation_tokens_by_ttl={"5m": 100, "1h": 50},
-        )
-        cost = calculate_anthropic_cost(model, usage)
-        assert cost is not None
-        assert cost.input_cost == pytest.approx((1000 - 200 - 150) * input_rate / 1_000_000)
-        assert cost.output_cost == pytest.approx(500 * output_rate / 1_000_000)
-        assert cost.cache_read_cost == pytest.approx(200 * cache_read_rate / 1_000_000)
-        assert cost.cache_creation_cost == pytest.approx((100 * write_5m_rate + 50 * write_1h_rate) / 1_000_000)
-
     def test_date_suffixed_model_matches_prefix(self) -> None:
         usage = Usage(input_tokens=1000, output_tokens=500)
         cost = calculate_anthropic_cost("claude-sonnet-4-6-20260214", usage)

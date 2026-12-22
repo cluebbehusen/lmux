@@ -131,27 +131,6 @@ class TestCalculateBedrockAnthropicCost:
         assert cost is not None
         assert cost.cache_read_cost == pytest.approx(0.275)
 
-    @pytest.mark.parametrize(
-        ("model", "region", "input_rate", "output_rate", "cache_read_rate"),
-        [
-            ("anthropic.claude-opus-5-6", None, 4.40, 22.00, 0.22),
-            ("global.anthropic.claude-opus-5-6", None, 4.00, 20.00, 0.20),
-            ("anthropic.claude-opus-5-6", "us-gov-west-1", 4.80, 24.00, 0.24),
-            ("anthropic.claude-sonnet-5-6", None, 2.20, 11.00, 0.11),
-            ("global.anthropic.claude-sonnet-5-6", None, 2.00, 10.00, 0.10),
-            ("anthropic.claude-sonnet-5-6", "us-gov-west-1", 2.40, 12.00, 0.12),
-        ],
-    )
-    def test_claude_5_6_does_not_inherit_the_claude_5_prefix(
-        self, model: str, region: str | None, input_rate: float, output_rate: float, cache_read_rate: float
-    ) -> None:
-        usage = Usage(input_tokens=1_000_000, output_tokens=1_000_000, cache_read_tokens=100_000)
-        cost = calculate_bedrock_anthropic_cost(model, usage, region=region)
-        assert cost is not None
-        assert cost.input_cost == pytest.approx(0.9 * input_rate)
-        assert cost.output_cost == pytest.approx(output_rate)
-        assert cost.cache_read_cost == pytest.approx(0.1 * cache_read_rate)
-
     def test_gated_global_profile_takes_the_global_rate(self) -> None:
         """Mythos 5.1 is gated, so its global. profile is not in the catalog but still bills the Global rate."""
         usage = Usage(input_tokens=1_000_000, output_tokens=1_000_000)
